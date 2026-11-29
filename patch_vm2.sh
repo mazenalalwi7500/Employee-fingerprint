@@ -1,0 +1,1 @@
+sed -i 's/class MainViewModel(application: Application) : AndroidViewModel(application) {/class MainViewModel(application: Application) : AndroidViewModel(application) {\n    val currentDeviceId: String = Settings.Secure.getString(application.contentResolver, Settings.Secure.ANDROID_ID)/' app/src/main/java/com/example/viewmodel/MainViewModel.kt

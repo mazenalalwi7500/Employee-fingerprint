@@ -1,0 +1,1 @@
+sed -i '/import androidx.compose.ui.unit.sp/a import androidx.activity.compose.rememberLauncherForActivityResult\nimport androidx.activity.result.contract.ActivityResultContracts\nimport android.Manifest' app/src/main/java/com/example/ui/screens/EmployeeAppScreen.kt

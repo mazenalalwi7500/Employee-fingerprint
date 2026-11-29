@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مشروع التخرج - نظام الحضور الذكي (جامعة سبأ)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #107c41;
+            --primary-dark: #0b582e;
+            --secondary: #1f2937;
+            --accent: #0284c7;
+            --border: #d1d5db;
+            --bg-page: #ffffff;
+            --text-main: #111827;
+            --text-muted: #4b5563;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        body {
+            font-family: 'Cairo', 'Amiri', Tahoma, sans-serif;
+            background-color: #f3f4f6;
+            color: var(--text-main);
+            line-height: 1.8;
+            font-size: 15px;
+        }
+
+        /* Top Action Bar (Screen Only) */
+        .no-print-bar {
+            position: sticky;
+            top: 0;
+            z-index: 9999;
+            background: linear-gradient(135deg, #107c41, #0b582e);
+            color: #ffffff;
+            padding: 12px 24px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .no-print-bar h2 {
+            font-size: 16px;
+            font-weight: 700;
+        }
+
+        .btn-print {
+            background-color: #ffffff;
+            color: #107c41;
+            border: none;
+            padding: 10px 24px;
+            font-size: 15px;
+            font-weight: 800;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        .btn-print:hover {
+            background-color: #f0fdf4;
+            transform: translateY(-1px);
+        }
+
+        .book-container {
+            max-width: 210mm;
+            margin: 20px auto;
+        }
+
+        /* Page Layout */
+        .page {
+            background-color: var(--bg-page);
+            width: 210mm;
+            min-height: 297mm;
+            padding: 22mm 20mm 20mm 20mm;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+        }
+
+        .page-footer {
+            margin-top: auto;
+            padding-top: 15px;
+            border-top: 1px solid #e5e7eb;
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: var(--text-muted);
+            direction: rtl;
+        }
+
+        /* Typography & Headers */
+        h1.title-main {
+            font-size: 28px;
+            font-weight: 900;
+            color: var(--secondary);
+            margin: 15px 0 10px 0;
+            text-align: center;
+            line-height: 1.4;
+        }
+
+        h2.title-sub {
+            font-size: 21px;
+            font-weight: 800;
+            color: var(--primary);
+            margin-bottom: 20px;
+            text-align: center;
+            line-height: 1.4;
+        }
+
+        h2.chapter-header {
+            font-size: 24px;
+            font-weight: 900;
+            color: var(--secondary);
+            border-bottom: 2px solid var(--primary);
+            padding-bottom: 8px;
+            margin-bottom: 22px;
+        }
+
+        h3.section-header {
+            font-size: 17px;
+            font-weight: 800;
+            color: var(--secondary);
+            margin-top: 16px;
+            margin-bottom: 10px;
+        }
+
+        p {
+            margin-bottom: 12px;
+            text-align: justify;
+            line-height: 1.9;
+        }
+
+        ul {
+            margin-right: 22px;
+            margin-bottom: 14px;
+        }
+
+        li {
+            margin-bottom: 8px;
+            line-height: 1.8;
+            text-align: justify;
+        }
+
+        /* Tables */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+            font-size: 13.5px;
+        }
+
+        th, td {
+            border: 1px solid var(--border);
+            padding: 10px 12px;
+            text-align: right;
+        }
+
+        th {
+            background-color: #f8fafc;
+            color: var(--secondary);
+            font-weight: 800;
+        }
+
+        tr:nth-child(even) td {
+            background-color: #fafafa;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .badge-green {
+            background-color: #dcfce7;
+            color: #166534;
+        }
+
+        /* Diagram Containers */
+        .diagram-box {
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 16px;
+            margin: 15px 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .diagram-box svg {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .diagram-caption {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-muted);
+            margin-top: 8px;
+            text-align: center;
+        }
+
+        /* Print Media Settings */
+        @media print {
+            body {
+                background: none;
+                color: #000;
+            }
+            .no-print-bar {
+                display: none !important;
+            }
+            .book-container {
+                margin: 0;
+                max-width: 100%;
+            }
+            .page {
+                box-shadow: none;
+                margin: 0;
+                padding: 18mm 16mm 18mm 16mm;
+                page-break-after: always;
+                height: 297mm;
+                max-height: 297mm;
+                overflow: hidden;
+            }
+            @page {
+                size: A4 portrait;
+                margin: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="no-print-bar">
+        <div>
+            <h2>وثيقة مشروع التخرج المعتمدة - نظام الحضور الذكي (جامعة سبأ)</h2>
+            <span style="font-size: 13px; opacity: 0.9;">جاهزة للتحويل والحفظ كملف PDF بنقرة واحدة بتنسيق A4 الكامل</span>
+        </div>
+        <button class="btn-print" onclick="window.print()">🖨️ حفظ وتحميل كـ PDF</button>
+    </div>
+
+    <div class="book-container">
+
+        <!-- ================= PAGE 1: COVER ================= -->
+        <section class="page" id="page-1" style="justify-content: space-between; text-align: center;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--primary); padding-bottom: 15px;">
+                <div style="text-align: right; font-size: 14px; font-weight: 700; line-height: 1.6;">
+                    <div>الجمهورية اليمنية – صنعاء</div>
+                    <div>وزارة التعليم العالي والبحث العلمي</div>
+                    <div>جامعة سبأ</div>
+                    <div>كلية الحاسوب وتكنولوجيا المعلومات</div>
+                    <div>قسم نظم معلومات حاسوبية (IS)</div>
+                </div>
+                <div style="width: 95px; height: 95px; display: flex; align-items: center; justify-content: center;">
+                    <!-- Official Saba University Logo -->
+                    <img src="saba_logo.png" alt="شعار جامعة سبأ" style="max-height: 95px; max-width: 95px; object-fit: contain;">
+                </div>
+            </div>
+
+            <div style="margin: 35px 0;">
+                <h1 class="title-main" style="font-size: 32px; margin-bottom: 15px;">نظام الحضور الذكي</h1>
+                <h2 class="title-sub" style="font-size: 24px; color: #1e3a8a;">تطبيق تسجيل الحضور للموظفين بواسطة<br>(Fingerprint or Face ID & Gps)</h2>
+                <div style="display: inline-block; width: 80px; height: 3px; background: var(--primary); margin-top: 10px;"></div>
+                <p style="font-size: 16px; font-weight: 700; color: #374151; margin-top: 22px;">
+                    مشروع تخرج مقدم استكمالاً لمتطلبات الحصول على درجة البكالوريوس في<br>
+                    <strong>تخصص نظم المعلومات الحاسوبية</strong>
+                </p>
+            </div>
+
+            <div style="background-color: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 22px; margin: 15px auto; width: 90%;">
+                <div style="margin-bottom: 18px;">
+                    <div style="font-size: 15px; font-weight: 800; color: var(--primary); margin-bottom: 8px;">الباحثون :</div>
+                    <div style="font-size: 16px; font-weight: 700; color: #111827;">محمد باسم محمد سعد <span style="color: #6b7280; font-weight: 600;">(202204013010)</span></div>
+                    <div style="font-size: 16px; font-weight: 700; color: #111827; margin-top: 5px;">مازن جمال محمد راشد</div>
+                    <div style="font-size: 16px; font-weight: 700; color: #111827; margin-top: 5px;">عاصم احمد محمد المصباحي <span style="color: #6b7280; font-weight: 600;">(202204013012)</span></div>
+                </div>
+                <div style="border-top: 1px dashed #cbd5e1; padding-top: 14px;">
+                    <div style="font-size: 15px; font-weight: 800; color: var(--primary); margin-bottom: 5px;">إشراف :</div>
+                    <div style="font-size: 17px; font-weight: 800; color: #111827;">د / عبد الرزاق الأهدل</div>
+                </div>
+            </div>
+
+            <div style="font-size: 15px; font-weight: 700; color: var(--text-muted); border-top: 1px solid #e5e7eb; padding-top: 10px;">
+                2025 - 2026 م
+            </div>
+            <div class="page-footer"><span>نظام الحضور الذكي - جامعة سبأ</span><span>١</span></div>
+        </section>
+
+        <!-- ================= PAGE 2: TABLE OF CONTENTS ================= -->
+        <section class="page" id="page-2">
+            <h2 class="chapter-header" style="text-align: center;">المحتويات</h2>
+            <table style="border: none;">
+                <tbody style="border: none;">
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; font-weight:700;">ملخص لفكرة المشروع :</td><td style="border:none; text-align:left; font-weight:700;">3</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; font-weight:800; color:var(--primary);">الفصل الأول: الإطار العام للمشروع</td><td style="border:none; text-align:left; font-weight:800;">4</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px;">1.1 مقدمة</td><td style="border:none; text-align:left;">4</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px;">1.2 مشكلة الدراسة</td><td style="border:none; text-align:left;">4</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px;">1.3 أهداف المشروع (Project Objectives)</td><td style="border:none; text-align:left;">4</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:35px;">أولاً: الأهداف العامة (General Objectives)</td><td style="border:none; text-align:left;">4</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:35px;">ثانياً: الأهداف الخاصة (Specific Objectives)</td><td style="border:none; text-align:left;">4</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px;">1.4 أهمية المشروع</td><td style="border:none; text-align:left;">5</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px;">1.5 حدود المشروع</td><td style="border:none; text-align:left;">5</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px;">1.6 نطاق المشروع (Project Scope)</td><td style="border:none; text-align:left;">5</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px; font-weight:700;">القيود (Limitations) :</td><td style="border:none; text-align:left; font-weight:700;">6</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px;">1.7 منهجية المشروع (Project Methodology)</td><td style="border:none; text-align:left;">6</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:35px;">مراحل المنهجية المستخدمة :</td><td style="border:none; text-align:left;">6</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px;">1.8 تنظيم الوثيقة (Organization of the Report)</td><td style="border:none; text-align:left;">7</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; font-weight:800; color:var(--primary);">الفصل الثاني: الدراسات السابقة والأدبيات</td><td style="border:none; text-align:left; font-weight:800;">9</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px;">2.1 مقدمة</td><td style="border:none; text-align:left;">9</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px;">2.2 الدراسات السابقة</td><td style="border:none; text-align:left;">9</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px;">2.3 الفرق بين المشروع والدراسات السابقة</td><td style="border:none; text-align:left;">9</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px;">2.4 خلاصة</td><td style="border:none; text-align:left;">9</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; font-weight:800; color:var(--primary);">الفصل الثالث: التحليل والنمذجة (Analysis and Modeling)</td><td style="border:none; text-align:left; font-weight:800;">10</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px;">3.1 المقدمة (Introduction)</td><td style="border:none; text-align:left;">10</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px;">3.2 المتطلبات الوظيفية (Functional Requirements)</td><td style="border:none; text-align:left;">10</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px;">3.3 المتطلبات غير الوظيفية (Non-Functional Requirements)</td><td style="border:none; text-align:left;">10</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px;">3.4 دراسة الجدوى (Feasibility Study)</td><td style="border:none; text-align:left;">11</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px;">3.5 تحليل البدائل (Alternative Analysis)</td><td style="border:none; text-align:left;">11</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px; font-weight:700;">3.6 النمذجة (Modeling) والمخططات الهندسية</td><td style="border:none; text-align:left; font-weight:700;">12</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; font-weight:800; color:var(--primary);">الفصل الرابع: خطة العمل (Project Plan)</td><td style="border:none; text-align:left; font-weight:800;">16</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px;">4.1 الجدول الزمني للمشروع (Project Timeline)</td><td style="border:none; text-align:left;">16</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px;">4.2 الأدوات والتقنيات المستخدمة</td><td style="border:none; text-align:left;">17</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px;">4.3 المخاطر المحتملة وخطة التخفيف</td><td style="border:none; text-align:left;">17</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px;">4.4 الخاتمة و 4.5 النتائج المحققة</td><td style="border:none; text-align:left;">17</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; padding-right:20px;">4.6 التوصيات المستقبلية</td><td style="border:none; text-align:left;">18</td></tr>
+                    <tr style="border-bottom: 1px dotted #cbd5e1;"><td style="border:none; font-weight:700;">قائمة المراجع (References)</td><td style="border:none; text-align:left; font-weight:700;">19</td></tr>
+                </tbody>
+            </table>
+            <div class="page-footer"><span>نظام الحضور الذكي - جامعة سبأ</span><span>٢</span></div>
+        </section>
+
+        <!-- ================= PAGE 3: SUMMARY ================= -->
+        <section class="page" id="page-3">
+            <h2 class="chapter-header" style="text-align: center;">ملخص لفكرة المشروع :</h2>
+            <p>
+                مع تسارع التحول الرقمي في مختلف القطاعات، أصبحت المؤسسات التعليمية والشركات تسعى إلى أتمتة عملياتها الإدارية وتحسين كفاءتها التشغيلية. ومن أبرز هذه العمليات "تسجيل الحضور والانصراف"، التي تُعتبر عنصراً أساسياً في قياس الانضباط وإدارة الموارد البشرية.
+            </p>
+            <p>
+                ورغم وجود عدة وسائل تقليدية لتسجيل الحضور مثل التوقيع الورقي أو استخدام البطاقات الممغنطة، إلا أن هذه الوسائل تعاني من قصور كبير؛ حيث يمكن التلاعب بها بسهولة، كما أنها تستغرق وقتاً وجهداً في إدارتها.
+            </p>
+            <p>
+                وتشير بعض الدراسات الحديثة إلى أن أكثر من <strong>40%</strong> من المؤسسات تعاني من مشكلات متكررة مرتبطة بتزوير أو عدم دقة سجلات الحضور، مما ينعكس سلباً على الإنتاجية وجودة العمل.
+            </p>
+            <p>
+                من هذا المنطلق، ظهرت الحاجة إلى حلول تقنية حديثة تضمن التحقق الدقيق من هوية الموظف ومكان وجوده الفعلي لحظة تسجيل الحضور.
+            </p>
+            <p>
+                وهنا تأتي فكرة هذا المشروع، التي تقوم على تطوير تطبيق ذكي لتسجيل الحضور باستخدام البصمة البيومترية <strong>(Fingerprint)</strong> أو <strong>(Face ID)</strong> مع تفعيل خاصية تحديد الموقع الجغرافي <strong>(Geofencing)</strong>؛ حيث لا يمكن للمستخدم تسجيل حضوره إلا إذا كان متواجداً فعلياً داخل حدود المؤسسة التعليمية أو الشركة.
+            </p>
+            <p>
+                ويمثل هذا المشروع حلاً مبتكراً يجمع بين عاملين أساسيين للأمان والدقة، هما: التحقق البيومتري والتحقق المكاني، معززاً بالخصائص الأمنية الميدانية التالية التي تم بناؤها وتطبيقها فعلياً:
+            </p>
+            <ul>
+                <li><strong>كشف ومنع تزييف الموقع (Mock Location Anti-Spoofing):</strong> حظر برامج الـ Fake GPS فورياً وحظر البصمة عند كشف أي تحايل.</li>
+                <li><strong>قفل الحساب بهاتف الموظف المعتمد (Strict Device Binding):</strong> ربط الحساب برقم هاتف الموظف المعتمد (<code style="background:#f1f5f9; padding:2px 6px; border-radius:4px;">boundDeviceId</code>) لمنع تسجيل الزميل لزميله.</li>
+                <li><strong>الهوية المؤسسية اللحظية (White-labeling):</strong> إظهار شعار واسم "جامعة سبأ" وألوانها الخضراء فور إدخال رمز المنشأة.</li>
+                <li><strong>نظام نصاب الساعات الأسبوعي وجدول المحاضرات:</strong> إدارة وتوزيع ساعات الكوادر الأكاديمية (مثل 12 ساعة أسبوعياً).</li>
+            </ul>
+            <p>
+                وبذلك يسهم في تقليل حالات الغش، وتوفير تقارير دقيقة وفورية، إضافةً إلى دعم التوجه العالمي نحو التحول الرقمي في المؤسسات التعليمية والإدارية.
+            </p>
+            <div class="page-footer"><span>نظام الحضور الذكي - جامعة سبأ</span><span>٣</span></div>
+        </section>
+
+        <!-- ================= PAGE 4: CHAPTER 1 START ================= -->
+        <section class="page" id="page-4">
+            <h2 class="chapter-header">الفصل الأول: الإطار العام للمشروع</h2>
+            
+            <h3 class="section-header">1.1 مقدمة</h3>
+            <p>
+                يهدف هذا الفصل إلى عرض فكرة المشروع بشكل عام، وتوضيح المشكلة التي يسعى لحلها، بالإضافة إلى الأهداف والأهمية التي يحققها على المستويين العلمي والمجتمعي.
+            </p>
+
+            <h3 class="section-header">1.2 مشكلة الدراسة</h3>
+            <ul>
+                <li>تعاني الجامعات والشركات من ضعف أنظمة تسجيل الحضور التقليدية، حيث يمكن لأي شخص تسجيل الحضور بدلاً عن غيره، كما أن استخراج البيانات منها يتطلب وقتاً وجهداً. هذه التحديات أدت إلى الحاجة لتطوير نظام ذكي يحقق:
+                    <ul style="margin-top: 8px;">
+                        <li>التحقق من هوية المستخدم الحقيقية بالبصمة الحيوية.</li>
+                        <li>ضمان وجوده فعلياً داخل الموقع بالأقمار الصناعية (GPS).</li>
+                        <li>حماية النظام من برامج التزييف الإلكتروني للموقع (Mock Location).</li>
+                        <li>استخراج تقارير دقيقة واحتساب الساعات بشكل لحظي.</li>
+                    </ul>
+                </li>
+            </ul>
+
+            <h3 class="section-header">1.3 أهداف المشروع (Project Objectives)</h3>
+            
+            <p style="font-weight: 700; color: var(--primary);">أولاً: الأهداف العامة (General Objectives)</p>
+            <p>
+                يهدف المشروع إلى تطوير نظام ذكي لتسجيل الحضور يعتمد على بصمة المستخدم والموقع الجغرافي (GPS) من أجل تحسين دقة تتبع الحضور والانصراف، وتقليل حالات التلاعب أو الغياب غير المبرر في المؤسسات التعليمية والإدارية.
+            </p>
+
+            <p style="font-weight: 700; color: var(--primary);">ثانياً: الأهداف الخاصة (Specific Objectives)</p>
+            <ul>
+                <li>تصميم وتطوير تطبيق جوال يمكن من خلاله تسجيل الحضور باستخدام بصمة الإصبع أو التعرف على الوجه.</li>
+                <li>دمج نظام تحديد المواقع (GPS) للتحقق من أن المستخدم داخل النطاق الجغرافي المسموح به قبل تسجيل الحضور.</li>
+                <li>إنشاء قاعدة بيانات مركزية لحفظ معلومات المستخدمين وسجلات الحضور بشكل آمن ومنظم.</li>
+            </ul>
+            <div class="page-footer"><span>نظام الحضور الذكي - جامعة سبأ</span><span>٤</span></div>
+        </section>
+
+        <!-- ================= PAGE 5: IMPORTANCE & SCOPE ================= -->
+        <section class="page" id="page-5">
+            <ul>
+                <li>تطوير لوحة تحكم للإدارة لعرض تقارير الحضور والإحصاءات بطريقة سهلة وسريعة وفك اقتران الأجهزة.</li>
+                <li>تطبيق معايير الأمان والتشفير لضمان سرية بيانات المستخدمين وعدم إمكانية التلاعب بها وقفل الحساب على جهاز واحد.</li>
+                <li>تحسين كفاءة متابعة الحضور والانصراف من خلال تقارير فورية دقيقة توفرها الإدارة.</li>
+            </ul>
+
+            <h3 class="section-header">1.4 أهمية المشروع</h3>
+            <ul>
+                <li><strong>علمياً :</strong> يعزز التكامل بين تقنيات الهواتف الذكية (البصمة + GPS + كشف التزييف + السحابة).</li>
+                <li><strong>مجتمعياً :</strong> يسهل عملية متابعة الحضور والانصراف ويقلل الهدر الإداري والمالي.</li>
+            </ul>
+
+            <h3 class="section-header">1.5 حدود المشروع</h3>
+            <ul>
+                <li>التطبيق مخصص في المرحلة الأولى للجامعات والشركات (جامعة سبأ كمجتمع دراسة وتطبيق).</li>
+                <li>يعتمد على توفر الإنترنت وخدمات الموقع بالأقمار الصناعية (GPS).</li>
+            </ul>
+
+            <h3 class="section-header">1.6 نطاق المشروع (Project Scope) - المنصات الثلاث</h3>
+            <p>
+                يهدف هذا المشروع إلى تطوير منصة سحابية ذكية متعددة المؤسسات (Multi-Tenant SaaS) متكاملة تتكون من <strong>ثلاث منصات رئيسية</strong> مترابطة تعمل بتناغم تام:
+            </p>
+            <p style="font-weight: 700; color: var(--primary); margin-bottom: 3px;">1. تطبيق جوال الموظف (Android Mobile App) :</p>
+            <ul style="margin-bottom: 6px;">
+                <li>تسجيل الدخول بكود المنشأة والواجهة المتغيرة تلقائياً باسم وشعار المنشأة (White-labeling).</li>
+                <li>التحقق من البصمة البيومترية المشفرة وتحديد الموقع بالأقمار الصناعية (GPS).</li>
+                <li>كشف وحظر برامج تزييف الموقع (Mock Location) وقفل الحساب بعتاد الهاتف (<code style="background:#f1f5f9; padding:1px 4px;">boundDeviceId</code>).</li>
+                <li>استعراض جدول الساعات الأسبوعي المعتمد وتقديم طلبات الإجازة.</li>
+            </ul>
+            <p style="font-weight: 700; color: var(--primary); margin-bottom: 3px;">2. لوحة تحكم إدارة المنشأة والموارد البشرية (Organization HR Dashboard) :</p>
+            <ul style="margin-bottom: 6px;">
+                <li>متابعة الحضور المباشر، وتحديد النطاق الجغرافي (Geofence) على الخريطة التفاعلية.</li>
+                <li>إدارة شؤون الموظفين، وفك اقتران الأجهزة بضغطة زر عند تغيير الهاتف، واعتماد الإجازات.</li>
+                <li>عرض الإحصاءات والتقارير اليومية والأسبوعية وتصديرها Excel و PDF.</li>
+            </ul>
+            <p style="font-weight: 700; color: var(--accent); margin-bottom: 3px;">3. لوحة تحكم مالك النظام العام (Master SaaS Super Admin Dashboard) :</p>
+            <ul style="margin-bottom: 6px;">
+                <li>إضافة المؤسسات والجامعات المشتركة في النظام وتوليد كود المنشأة الفريد (<code style="background:#f1f5f9; padding:1px 4px;">orgCode</code>).</li>
+                <li>إدارة خطط التراخيص والاشتراكات (Lifetime / Annual)، وتفعيل أو تعليق خدمة أي مؤسسة.</li>
+                <li>متابعة لوحة المؤشرات الشاملة ونمو النظام السحابي وسجلات الأمان المركزية.</li>
+            </ul>
+            <div class="page-footer"><span>نظام الحضور الذكي - جامعة سبأ</span><span>٥</span></div>
+        </section>
+
+        <!-- ================= PAGE 6: LIMITATIONS & METHODOLOGY ================= -->
+        <section class="page" id="page-6">
+            <p style="font-weight: 700; color: var(--primary); margin-bottom: 3px;">4. السحابة وقاعدة البيانات المركزية المشتركة (Multi-Tenant Cloud DB) :</p>
+            <ul>
+                <li>حفظ معلومات المؤسسات والمستخدمين وسجلات الحضور والمواقع بشكل سحابي متزامن لحظياً (Firebase Firestore).</li>
+                <li>تأمين البيانات والتشفير ومنع التلاعب مع دعم العمل في وضع عدم الاتصال (Offline-First via Room).</li>
+            </ul>
+            <p style="font-weight: 700; color: var(--primary);">خصائص الأمان :</p>
+            <ul>
+                <li>تشفير بيانات المستخدم والبصمة داخل شريحة الهاتف الآمنة.</li>
+                <li>منع تسجيل الحضور من خارج النطاق الجغرافي المحدد (300 متر).</li>
+                <li>قفل الحساب بمعرف العتاد <code style="background:#f1f5f9; padding:2px 6px;">boundDeviceId</code>.</li>
+            </ul>
+
+            <h3 class="section-header" style="color: #b91c1c;">القيود (Limitations) :</h3>
+            <ul>
+                <li>يتطلب النظام وجود اتصال إنترنت نشط أثناء عملية تسجيل الحضور (مع توفير التخزين المحلي الاحتياطي للطوارئ).</li>
+                <li>دقة التحقق تعتمد على خدمة GPS في الجهاز.</li>
+                <li>النظام مخصص فقط للأجهزة التي تدعم مستشعر البصمة أو Face ID.</li>
+                <li>الحساب يقترن بجهاز هاتف واحد فقط، ولا يمكن الدخول من هاتف آخر إلا بفك الاقتران من إدارة التطبيق.</li>
+                <li>لا يغطي المشروع عمليات الرواتب أو تقييم الأداء الوظيفي.</li>
+            </ul>
+
+            <h3 class="section-header">1.7 منهجية المشروع (Project Methodology)</h3>
+            <p>
+                تم اتباع منهجية تطوير الأنظمة <strong>(SDLC - System Development Life Cycle)</strong> في تنفيذ هذا المشروع؛ حيث تعتمد هذه المنهجية على مجموعة من المراحل المتتابعة لتطوير الأنظمة البرمجية بشكل منظم ودقيق، بدءاً من تحليل المتطلبات وصولاً إلى التنفيذ والاختبار.
+            </p>
+            <p style="font-weight: 700;">مراحل المنهجية المستخدمة:</p>
+            <p><strong>1. مرحلة تحليل المتطلبات (Requirements Analysis) :</strong><br>
+            يتم في هذه المرحلة جمع وتحليل احتياجات النظام من المستخدمين والإدارة، وتحديد الوظائف المطلوب تنفيذها، مثل تسجيل الحضور بالبصمة، التحقق من الموقع الجغرافي، كشف برامج التزييف، وإنشاء التقارير.</p>
+            <p><strong>2. مرحلة التصميم (System Design) :</strong><br>
+            تشمل تصميم قاعدة البيانات، والواجهات المبدئية (Wireframes)، والمخططات التحليلية مثل Use Case Diagram و ERD، لتوضيح سير العمليات داخل النظام.</p>
+            <div class="page-footer"><span>نظام الحضور الذكي - جامعة سبأ</span><span>٦</span></div>
+        </section>
+
+        <!-- ================= PAGE 7: SDLC CONT & ORG 1 & 2 ================= -->
+        <section class="page" id="page-7">
+            <p><strong>3. مرحلة التطوير (Implementation) :</strong><br>
+            يتم في هذه المرحلة برمجة النظام باستخدام التقنيات الأصلية الحديثة: تطبيق أندرويد بلغة <strong>Kotlin و Jetpack Compose</strong>، وربطه بقاعدة بيانات <strong>Firebase Firestore</strong> السحابية.</p>
+
+            <p><strong>4. مرحلة الاختبار (Testing) :</strong><br>
+            تهدف هذه المرحلة إلى التأكد من أن جميع وظائف النظام تعمل بالشكل المطلوب، وأن عملية تسجيل الحضور تتم بدقة، مع اختبار الأداء في ظروف مختلفة (مثل فحص Fake GPS ومحاولة الدخول من هواتف أخرى).</p>
+
+            <p><strong>5. مرحلة النشر والصيانة (Deployment & Maintenance) :</strong><br>
+            بعد الانتهاء من الاختبارات، يتم نشر النظام على بيئة الاستخدام الفعلية، مع متابعة الأداء وصيانة النظام بشكل دوري لمعالجة أي مشاكل أو تحديثات مستقبلية.</p>
+
+            <h3 class="section-header">1.8 تنظيم الوثيقة (Organization of the Report)</h3>
+            <p>
+                يتكون هذا التقرير من أربعة فصول رئيسية بالإضافة إلى قائمة المراجع، وكل فصل يحتوي على مجموعة من الأقسام الفرعية كما يلي:
+            </p>
+
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:15px; margin-top:10px;">
+                <p style="font-weight: 800; color: var(--primary); margin-bottom: 6px;">الفصل الأول: الإطار العام للمشروع</p>
+                <div style="font-size: 13.5px; line-height: 1.8; color: #374151;">
+                    1.1 مقدمة &bull; 1.2 مشكلة المشروع &bull; 1.3 أهداف المشروع &bull; 1.4 نطاق المشروع &bull; 1.5 منهجية المشروع &bull; 1.6 تنظيم الوثيقة
+                </div>
+            </div>
+
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:15px; margin-top:12px;">
+                <p style="font-weight: 800; color: var(--primary); margin-bottom: 6px;">الفصل الثاني: الدراسات السابقة والأدبيات</p>
+                <div style="font-size: 13.5px; line-height: 1.8; color: #374151;">
+                    2.1 مقدمة &bull; 2.2 أنظمة الحضور التقليدية &bull; 2.3 أنظمة الحضور باستخدام البصمة &bull; 2.4 أنظمة الحضور باستخدام GPS &bull; 2.5 مقارنة بين الأنظمة السابقة والنظام المقترح &bull; 2.6 ملخص الفصل
+                </div>
+            </div>
+            <div class="page-footer"><span>نظام الحضور الذكي - جامعة سبأ</span><span>٧</span></div>
+        </section>
+
+        <!-- ================= PAGE 8: ORG 3 & 4 ================= -->
+        <section class="page" id="page-8">
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:18px; margin-bottom:15px;">
+                <p style="font-weight: 800; color: var(--primary); margin-bottom: 8px;">الفصل الثالث: التحليل والنمذجة (Analysis and Modeling)</p>
+                <div style="font-size: 13.5px; line-height: 2; color: #374151;">
+                    3.1 مقدمة<br>
+                    3.2 المتطلبات الوظيفية<br>
+                    3.3 المتطلبات غير الوظيفية<br>
+                    3.4 دراسة الجدوى (التقنية – الاقتصادية – التشغيلية)<br>
+                    3.5 تحليل البدائل<br>
+                    3.6 النماذج التحليلية (Use Case, Flow, ERD, Sequence, DFD)<br>
+                    3.7 الواجهات المبدئية للنظام (Wireframes)<br>
+                    3.8 ملخص الفصل
+                </div>
+            </div>
+
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:18px;">
+                <p style="font-weight: 800; color: var(--primary); margin-bottom: 8px;">الفصل الرابع: خطة العمل (Project Plan)</p>
+                <div style="font-size: 13.5px; line-height: 2; color: #374151;">
+                    4.1 الجدول الزمني للمشروع<br>
+                    4.2 الأدوات والتقنيات المستخدمة<br>
+                    4.3 تحليل المخاطر وخطة التخفيف<br>
+                    4.4 الخاتمة والنتائج المتوقعة<br>
+                    4.5 التوصيات المستقبلية
+                </div>
+            </div>
+            <div class="page-footer"><span>نظام الحضور الذكي - جامعة سبأ</span><span>٨</span></div>
+        </section>
+
+        <!-- ================= PAGE 9: CHAPTER 2 ================= -->
+        <section class="page" id="page-9">
+            <h2 class="chapter-header">الفصل الثاني: الدراسات السابقة والأدبيات</h2>
+
+            <h3 class="section-header">2.1 مقدمة</h3>
+            <p>
+                يستعرض هذا الفصل أبرز الدراسات والتطبيقات السابقة المتعلقة بأنظمة تسجيل الحضور باستخدام التقنيات الحديثة، وذلك بهدف تحديد موقع المشروع الحالي بينها وبيان أوجه التميز فيه.
+            </p>
+
+            <h3 class="section-header">2.2 الدراسات السابقة</h3>
+            <ul>
+                <li><strong>الأنظمة التقليدية :</strong> اعتمدت على التوقيع اليدوي أو بطاقات ممغنطة، لكنها ضعيفة الأمان وسهلة التلاعب (تسجيل الزميل لزميله).</li>
+                <li><strong>فقط الأنظمة المعتمدة على الموقع :</strong> مثل بعض التطبيقات التي تسجل الحضور بمجرد وجود المستخدم داخل نطاق جغرافي محدد، لكنها لا تتحقق من هوية الشخص، ويسهل خداعها ببرامج Fake GPS.</li>
+                <li><strong>الأنظمة المعتمدة على البصمة فقط :</strong> وهي شائعة في الشركات، لكنها تتطلب أجهزة خاصة مثبتة في المكان، ما يزيد التكلفة وصعوبة التوسع.</li>
+                <li><strong>الأنظمة المدمجة (Biometric + Geofencing) :</strong> حديثة نسبياً، لكنها ما زالت قليلة الانتشار، ومعظمها أنظمة تجارية باشتراكات مرتفعة.</li>
+            </ul>
+
+            <h3 class="section-header">2.3 الفرق بين المشروع والدراسات السابقة</h3>
+            <p style="font-weight: 700;">مشروعنا يتميز بأنه:</p>
+            <ul>
+                <li>يجمع بين البصمة والموقع في تطبيق موبايل دون الحاجة لأجهزة إضافية.</li>
+                <li>مزود بكاشف تزييف المواقع (Anti-Spoofing) لحظر برامج Fake GPS آلياً.</li>
+                <li>يقفل الحساب على جهاز هاتف الموظف المعتمد (<code style="background:#f1f5f9; padding:2px 6px;">boundDeviceId</code>).</li>
+                <li>يدعم نظام الساعات الأكاديمي المعتمد أسبوعياً والهوية المؤسسية لجامعة سبأ.</li>
+                <li>منخفض التكلفة مقارنة بالأنظمة التجارية.</li>
+                <li>قابل للتوسع والاستخدام في بيئات متعددة (جامعات، شركات، مؤتمرات).</li>
+            </ul>
+
+            <h3 class="section-header">2.4 خلاصة</h3>
+            <p>
+                من خلال مراجعة الأدبيات والدراسات السابقة، يتضح أن المشروع المقترح يضيف قيمة علمية وعملية من خلال الدمج بين التحقق البيومتري والموقع الجغرافي داخل تطبيق موبايل حديث وسهل الاستخدام.
+            </p>
+            <div class="page-footer"><span>نظام الحضور الذكي - جامعة سبأ</span><span>٩</span></div>
+        </section>
+
+        <!-- ================= PAGE 10: CHAPTER 3 START ================= -->
+        <section class="page" id="page-10">
+            <h2 class="chapter-header">الفصل الثالث: التحليل والنمذجة (Analysis and Modeling)</h2>
+
+            <h3 class="section-header">3.1 المقدمة (Introduction)</h3>
+            <p>
+                يهدف هذا الفصل إلى تحليل النظام المقترح من خلال تحديد المتطلبات الوظيفية وغير الوظيفية، ودراسة الجوانب الفنية والعملية للنظام. كما يتناول الفصل النماذج التحليلية التي توضح آلية عمل النظام مثل مخطط الحالات (Use Case Diagram) ومخطط قاعدة البيانات (ERD) والواجهات المبدئية للنظام.
+            </p>
+
+            <h3 class="section-header">3.2 المتطلبات الوظيفية (Functional Requirements) :</h3>
+            <ul>
+                <li><strong>تسجيل الدخول (Login) :</strong> يقوم المستخدم بتسجيل الدخول باستخدام رقم الهوية أو البريد الإلكتروني وكلمة المرور وفحص قفل الجهاز المعتمد.</li>
+                <li><strong>التحقق من البصمة (Fingerprint Verification) :</strong> يعتمد النظام على بصمة المستخدم المسجلة في الجوال للتحقق من الهوية قبل تسجيل الحضور.</li>
+                <li><strong>التحقق من الموقع (Location Verification) :</strong> يستخدم النظام خدمة GPS للتأكد من أن المستخدم داخل نطاق الموقع المسموح (الجامعة أو الشركة).</li>
+                <li><strong>كشف التزييف الأمني (Anti-Spoofing) :</strong> فحص دوال النظام وحظر برامج Fake GPS ومنع فتح البصمة فورياً.</li>
+                <li><strong>تسجيل الحضور (Attendance Record) :</strong> بعد التحقق من البصمة والموقع، يتم تسجيل الحضور تلقائياً في قاعدة البيانات.</li>
+                <li><strong>جدول نصاب الساعات الأسبوعي :</strong> عرض ومزامنة جدول الدوام ونصاب الساعات المعتمدة أسبوعياً.</li>
+                <li><strong>إدارة الموظفين (Employee Management) :</strong> يمكن للإدارة إضافة موظفين أو حذفهم وتحديث بياناتهم وفك اقتران الأجهزة.</li>
+                <li><strong>عرض التقارير (Report Generation) :</strong> يمكن للإدارة عرض تقارير الحضور اليومية أو الشهرية وتصديرها بشكل منظم.</li>
+            </ul>
+
+            <h3 class="section-header">3.3 المتطلبات غير الوظيفية (Non-Functional Requirements) :</h3>
+            <ul>
+                <li><strong>الأمان (Security) :</strong> جميع البيانات مشفرة، والوصول محصور بالمصرح لهم فقط مع عزل البصمة داخل عتاد الهاتف.</li>
+            </ul>
+            <div class="page-footer"><span>نظام الحضور الذكي - جامعة سبأ</span><span>١٠</span></div>
+        </section>
+
+        <!-- ================= PAGE 11: FEASIBILITY & ALTERNATIVES ================= -->
+        <section class="page" id="page-11">
+            <ul>
+                <li><strong>الاعتمادية (Reliability) :</strong> يجب أن يعمل النظام بثبات دون انقطاع أثناء ساعات العمل (مع دعم التخزين المحلي Offline).</li>
+                <li><strong>قابلية الاستخدام (Usability) :</strong> واجهة المستخدم يجب أن تكون بسيطة وسهلة الاستخدام لجميع الفئات باللغة العربية.</li>
+                <li><strong>الأداء (Performance) :</strong> تسجيل الحضور يجب أن يتم خلال ثوانٍ قليلة (أقل من ثانيتين) من التحقق من البصمة والموقع.</li>
+                <li><strong>قابلية التوسع (Scalability) :</strong> يمكن للنظام استيعاب عدد كبير من المستخدمين دون تأثير على الأداء.</li>
+            </ul>
+
+            <h3 class="section-header">3.4 دراسة الجدوى (Feasibility Study)</h3>
+            <ul>
+                <li><strong>الجدوى التقنية (Technical Feasibility) :</strong> النظام يعتمد على تقنيات متوفرة مثل مستشعر البصمة وخدمات GPS، وهي مدعومة في أغلب الهواتف الذكية، مما يجعل التطبيق ممكناً من الناحية التقنية.</li>
+                <li><strong>الجدوى الاقتصادية (Economic Feasibility) :</strong> لا يتطلب النظام أجهزة إضافية مكلفة مثل أجهزة البصمة الثابتة، مما يقلل من التكاليف التشغيلية.</li>
+                <li><strong>الجدوى التشغيلية (Operational Feasibility) :</strong> النظام سهل التشغيل ولا يحتاج إلى تدريب معقد للمستخدمين.</li>
+            </ul>
+
+            <h3 class="section-header">3.5 تحليل البدائل (Alternative Analysis)</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 25%;">البديل</th>
+                        <th style="width: 35%;">المزايا</th>
+                        <th style="width: 40%;">العيوب</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>أجهزة البصمة الثابتة</strong></td>
+                        <td>دقة عالية في التحقق</td>
+                        <td>مكلفة وصعبة الصيانة والازدحام</td>
+                    </tr>
+                    <tr>
+                        <td><strong>البطاقات الذكية</strong></td>
+                        <td>سهلة الاستخدام</td>
+                        <td>قابلة للغش والتمرير لزميل آخر</td>
+                    </tr>
+                    <tr>
+                        <td><strong style="color:var(--primary);">التطبيق المقترح المطور<br>(Fingerprint + GPS)</strong></td>
+                        <td>آمن، مرن، منخفض التكلفة، يقفل الجهاز، ويكشف التزييف</td>
+                        <td>يحتاج اتصال إنترنت وموقع دقيق (تم تزويده بالتخزين المحلي Offline)</td>
+                    </tr>
+                </tbody>
+            </table>
+            <div class="page-footer"><span>نظام الحضور الذكي - جامعة سبأ</span><span>١١</span></div>
+        </section>
+
+        <!-- ================= PAGE 12: USE CASE DIAGRAM ================= -->
+        <section class="page" id="page-12">
+            <h3 class="section-header">3.6 النمذجة (Modeling)</h3>
+            <p style="font-weight: 800; font-size: 16px;">1. Use Case Diagram :</p>
+            <ul>
+                <li><strong>1. الموظف :</strong> تسجيل الدخول &larr; التحقق بالبصمة &larr; التحقق من الموقع وكشف التزييف &larr; تسجيل الحضور.</li>
+                <li><strong>2. إدارة المنشأة (HR) :</strong> إدارة المستخدمين وفك اقتران الأجهزة &larr; ضبط النطاق الجغرافي &larr; استعراض التقارير.</li>
+                <li><strong>3. مالك النظام العام (Super Admin) :</strong> إضافة المؤسسات وتوليد كود المنشأة &larr; إدارة التراخيص والاشتراكات السحابية.</li>
+            </ul>
+
+            <div class="diagram-box">
+                <!-- Use Case SVG Diagram showing all 3 actors matching multi-tenant SaaS architecture -->
+                <svg viewBox="0 0 700 500" width="650" height="440" xmlns="http://www.w3.org/2000/svg">
+                    <!-- Boundary Box -->
+                    <rect x="200" y="15" width="280" height="470" rx="8" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+                    <text x="340" y="38" font-size="13" font-weight="bold" fill="#64748b" text-anchor="middle">نظام الحضور الذكي متعدد المؤسسات (SaaS)</text>
+
+                    <!-- Left Actor: Employee -->
+                    <circle cx="90" cy="220" r="16" fill="#ffffff" stroke="#1e293b" stroke-width="2.2"/>
+                    <line x1="90" y1="236" x2="90" y2="280" stroke="#1e293b" stroke-width="2.2"/>
+                    <line x1="65" y1="250" x2="115" y2="250" stroke="#1e293b" stroke-width="2.2"/>
+                    <line x1="90" y1="280" x2="72" y2="315" stroke="#1e293b" stroke-width="2.2"/>
+                    <line x1="90" y1="280" x2="108" y2="315" stroke="#1e293b" stroke-width="2.2"/>
+                    <text x="90" y="338" font-size="13" font-weight="bold" fill="#1e293b" text-anchor="middle">الموظف</text>
+                    <text x="90" y="354" font-size="10" fill="#64748b" text-anchor="middle">(تطبيق الجوال)</text>
+
+                    <!-- Right Top Actor: Super Admin (مالك النظام العام) -->
+                    <circle cx="610" cy="90" r="16" fill="#ffffff" stroke="#c05621" stroke-width="2.2"/>
+                    <line x1="610" y1="106" x2="610" y2="150" stroke="#c05621" stroke-width="2.2"/>
+                    <line x1="585" y1="120" x2="635" y2="120" stroke="#c05621" stroke-width="2.2"/>
+                    <line x1="610" y1="150" x2="592" y2="185" stroke="#c05621" stroke-width="2.2"/>
+                    <line x1="610" y1="150" x2="628" y2="185" stroke="#c05621" stroke-width="2.2"/>
+                    <text x="610" y="208" font-size="12" font-weight="bold" fill="#c05621" text-anchor="middle">مالك النظام العام</text>
+                    <text x="610" y="224" font-size="10" fill="#64748b" text-anchor="middle">(Super Admin SaaS)</text>
+
+                    <!-- Right Bottom Actor: Org HR Admin (مدير الموارد البشرية للمؤسسة) -->
+                    <circle cx="610" cy="310" r="16" fill="#ffffff" stroke="#0284c7" stroke-width="2.2"/>
+                    <line x1="610" y1="326" x2="610" y2="370" stroke="#0284c7" stroke-width="2.2"/>
+                    <line x1="585" y1="340" x2="635" y2="340" stroke="#0284c7" stroke-width="2.2"/>
+                    <line x1="610" y1="370" x2="592" y2="405" stroke="#0284c7" stroke-width="2.2"/>
+                    <line x1="610" y1="370" x2="628" y2="405" stroke="#0284c7" stroke-width="2.2"/>
+                    <text x="610" y="428" font-size="12" font-weight="bold" fill="#0284c7" text-anchor="middle">إدارة المنشأة</text>
+                    <text x="610" y="444" font-size="10" fill="#64748b" text-anchor="middle">(HR Dashboard)</text>
+
+                    <!-- Use Cases (Ovals) inside System Boundary -->
+                    <!-- UC 1: Add Org & Code (Super Admin) -->
+                    <ellipse cx="340" cy="70" rx="95" ry="20" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/>
+                    <text x="340" y="75" font-size="11.5" font-weight="bold" fill="#92400e" text-anchor="middle">إضافة المنشآت وتوليد الكود</text>
+
+                    <!-- UC 2: License & Subscriptions (Super Admin) -->
+                    <ellipse cx="340" cy="120" rx="95" ry="20" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/>
+                    <text x="340" y="125" font-size="11.5" font-weight="bold" fill="#92400e" text-anchor="middle">إدارة التراخيص والاشتراكات</text>
+
+                    <!-- UC 3: Login -->
+                    <ellipse cx="340" cy="170" rx="90" ry="20" fill="#ffffff" stroke="#0284c7" stroke-width="1.8"/>
+                    <text x="340" y="175" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">تسجيل الدخول المؤسسي</text>
+
+                    <!-- UC 4: Biometric Verification -->
+                    <ellipse cx="340" cy="220" rx="90" ry="20" fill="#ffffff" stroke="#0284c7" stroke-width="1.8"/>
+                    <text x="340" y="225" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">التحقق بالبصمة الحيوية</text>
+
+                    <!-- UC 5: GPS Location & Anti-Spoof -->
+                    <ellipse cx="340" cy="270" rx="90" ry="20" fill="#ffffff" stroke="#0284c7" stroke-width="1.8"/>
+                    <text x="340" y="275" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">فحص الموقع وكشف التزييف</text>
+
+                    <!-- UC 6: Record Attendance -->
+                    <ellipse cx="340" cy="320" rx="90" ry="20" fill="#ffffff" stroke="#0284c7" stroke-width="1.8"/>
+                    <text x="340" y="325" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="middle">تسجيل الحضور والانصراف</text>
+
+                    <!-- UC 7: Reports & Device Unbind (HR) -->
+                    <ellipse cx="340" cy="375" rx="95" ry="21" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8"/>
+                    <text x="340" y="380" font-size="11.5" font-weight="bold" fill="#0369a1" text-anchor="middle">عرض التقارير وفك الأجهزة</text>
+
+                    <!-- UC 8: User & Geofence Mgmt (HR) -->
+                    <ellipse cx="340" cy="435" rx="95" ry="21" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8"/>
+                    <text x="340" y="440" font-size="11.5" font-weight="bold" fill="#0369a1" text-anchor="middle">إدارة الموظفين والجيوفنس</text>
+
+                    <!-- Connecting Lines: Employee -->
+                    <line x1="115" y1="245" x2="250" y2="170" stroke="#475569" stroke-width="1.5"/>
+                    <line x1="115" y1="250" x2="250" y2="220" stroke="#475569" stroke-width="1.5"/>
+                    <line x1="115" y1="255" x2="250" y2="270" stroke="#475569" stroke-width="1.5"/>
+                    <line x1="115" y1="260" x2="250" y2="320" stroke="#475569" stroke-width="1.5"/>
+
+                    <!-- Connecting Lines: Super Admin -->
+                    <line x1="585" y1="120" x2="435" y2="70" stroke="#d97706" stroke-width="1.5"/>
+                    <line x1="585" y1="125" x2="435" y2="120" stroke="#d97706" stroke-width="1.5"/>
+                    <line x1="585" y1="130" x2="430" y2="170" stroke="#d97706" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+                    <!-- Connecting Lines: Org HR Admin -->
+                    <line x1="585" y1="340" x2="430" y2="170" stroke="#0284c7" stroke-width="1.5" stroke-dasharray="3,3"/>
+                    <line x1="585" y1="345" x2="435" y2="375" stroke="#0284c7" stroke-width="1.5"/>
+                    <line x1="585" y1="350" x2="435" y2="435" stroke="#0284c7" stroke-width="1.5"/>
+                </svg>
+                <div class="diagram-caption">شكل (3.1): مخطط حالات الاستخدام (Use Case Diagram) الشامل للمنصات الثلاث</div>
+            </div>
+            <div class="page-footer"><span>نظام الحضور الذكي - جامعة سبأ</span><span>١٢</span></div>
+        </section>
+
+        <!-- ================= PAGE 13: SYSTEM ARCHITECTURE FLOW ================= -->
+        <section class="page" id="page-13">
+            <h3 class="section-header" style="text-align: center; margin-bottom: 20px;">مخطط مسار تدفق البيانات الرئيسي للنظام متعدد المؤسسات (SaaS)</h3>
+
+            <div class="diagram-box" style="padding: 20px;">
+                <!-- System Flow SVG Diagram matching Multi-Tenant Architecture -->
+                <svg viewBox="0 0 680 480" width="620" height="430" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                            <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
+                        </marker>
+                        <marker id="arrow-gold" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                            <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
+                        </marker>
+                    </defs>
+
+                    <!-- Top Right: Super Admin (مالك النظام العام) -->
+                    <rect x="420" y="20" width="220" height="55" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="2.2"/>
+                    <text x="530" y="45" font-size="14" font-weight="bold" fill="#92400e" text-anchor="middle">مالك النظام العام (Super Admin)</text>
+                    <text x="530" y="62" font-size="10.5" fill="#b45309" text-anchor="middle">إنشاء المنشآت + توليد الأكواد والتراخيص</text>
+
+                    <!-- Top Left: Employee / User -->
+                    <rect x="40" y="20" width="220" height="55" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="2.2"/>
+                    <text x="150" y="45" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="middle">الموظف (تطبيق الجوال)</text>
+                    <text x="150" y="62" font-size="10.5" fill="#475569" text-anchor="middle">بصمة الإصبع + الموقع GPS + كشف التزييف</text>
+
+                    <!-- Middle Left: Smart Verification Engine -->
+                    <rect x="40" y="170" width="220" height="55" rx="6" fill="#ffffff" stroke="#0284c7" stroke-width="2.2"/>
+                    <text x="150" y="195" font-size="14" font-weight="bold" fill="#0369a1" text-anchor="middle">محرك التحقق الذكي</text>
+                    <text x="150" y="212" font-size="10.5" fill="#0284c7" text-anchor="middle">مطابقة النطاق الجغرافي وقفل العتاد</text>
+
+                    <!-- Middle Right: Org HR Admin -->
+                    <rect x="420" y="170" width="220" height="55" rx="6" fill="#ffffff" stroke="#1e293b" stroke-width="2.2"/>
+                    <text x="530" y="195" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="middle">إدارة المنشأة (لوحة HR)</text>
+                    <text x="530" y="212" font-size="10.5" fill="#475569" text-anchor="middle">المتابعة الحية + فك الأجهزة + التقارير</text>
+
+                    <!-- Bottom: Central Multi-Tenant Cloud Database -->
+                    <rect x="180" y="340" width="320" height="65" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="2.5"/>
+                    <text x="340" y="368" font-size="15" font-weight="bold" fill="#15803d" text-anchor="middle">قاعدة البيانات السحابية المركزية المشتركة</text>
+                    <text x="340" y="388" font-size="11.5" fill="#166534" text-anchor="middle">Cloud Firestore (عزل المنشآت حسب orgCode)</text>
+
+                    <!-- Flow Arrows -->
+                    <!-- Super Admin to Database: Org & License Provisioning -->
+                    <path d="M 530 75 L 530 340" fill="none" stroke="#d97706" stroke-width="2" marker-end="url(#arrow-gold)"/>
+                    <text x="540" y="125" font-size="11" font-weight="bold" fill="#92400e">تفعيل المنشأة وتوليد orgCode</text>
+
+                    <!-- Employee to Smart Engine: Biometrics & GPS -->
+                    <line x1="150" y1="75" x2="150" y2="168" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+                    <text x="160" y="125" font-size="11" font-weight="bold" fill="#0f172a">إرسال البصمة والموقع الحقيقي</text>
+
+                    <!-- Engine to Database: Validated Record -->
+                    <path d="M 150 225 C 150 290 220 340 260 345" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#arrow)"/>
+                    <text x="100" y="285" font-size="11" font-weight="bold" fill="#15803d">تخزين الحضور المعتمد</text>
+
+                    <!-- Database to HR: Live Attendance Stream -->
+                    <path d="M 420 345 C 450 310 470 260 480 228" fill="none" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow)"/>
+                    <text x="495" y="285" font-size="11" font-weight="bold" fill="#0369a1">بث حي لسجلات الحضور</text>
+
+                    <!-- HR to Database: Settings & Device Unbind -->
+                    <path d="M 580 225 L 580 300 C 580 325 540 345 500 350" fill="none" stroke="#334155" stroke-width="1.8" stroke-dasharray="3,3" marker-end="url(#arrow)"/>
+                    <text x="590" y="270" font-size="10.5" font-weight="bold" fill="#475569">فك الأجهزة وضبط النطاق</text>
+
+                    <!-- Engine back to Employee: Confirmation -->
+                    <path d="M 80 170 C 60 140 60 105 80 77" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#arrow)"/>
+                    <text x="10" y="125" font-size="11" font-weight="bold" fill="#16a34a">تأكيد الحضور</text>
+                </svg>
+                <div class="diagram-caption">شكل (3.2): مسار تدفق البيانات المتكامل بين المنصات الثلاث وقاعدة البيانات السحابية</div>
+            </div>
+            <div class="page-footer"><span>نظام الحضور الذكي - جامعة سبأ</span><span>١٣</span></div>
+        </section>
+
+        <!-- ================= PAGE 14: ERD DIAGRAM ================= -->
+        <section class="page" id="page-14">
+            <h3 class="section-header">2. ERD (Entity Relationship Diagram) :</h3>
+            <ul>
+                <li><strong>الكيانات الرئيسية :</strong> Organization (المؤسسة وكودها وترخيصها)، User (المستخدم وربط العتاد boundDeviceId)، Attendance (سجلات الحضور والبصمة والموقع)، Location (النطاق الجغرافي Geofence).</li>
+                <li><strong>العلاقات :</strong> المؤسسة تضم عدة مستخدمين ولها نطاق جغرافي معتمد (1:N)، وكل مستخدم يمتلك عدة سجلات حضور (1:N) مقترنة بالنطاق.</li>
+            </ul>
+
+            <div class="diagram-box">
+                <!-- Comprehensive Multi-Tenant ERD SVG Diagram (Bilingual Arabic & English) -->
+                <svg viewBox="0 0 750 470" width="690" height="430" xmlns="http://www.w3.org/2000/svg">
+                    <!-- Entities (Boxes) with Arabic and English Titles -->
+                    <!-- Entity 1: Organization / المؤسسة -->
+                    <rect x="25" y="75" width="125" height="75" fill="#fffbeb" stroke="#d97706" stroke-width="2.5" rx="5"/>
+                    <text x="87" y="105" font-size="16" font-weight="900" fill="#92400e" text-anchor="middle">المؤسسة</text>
+                    <text x="87" y="128" font-size="12" font-weight="bold" fill="#b45309" text-anchor="middle">Organization</text>
+
+                    <!-- Entity 2: User / المستخدم -->
+                    <rect x="215" y="75" width="115" height="75" fill="#ffffff" stroke="#1e293b" stroke-width="2.5" rx="5"/>
+                    <text x="272" y="105" font-size="16" font-weight="900" fill="#0f172a" text-anchor="middle">المستخدم</text>
+                    <text x="272" y="128" font-size="12" font-weight="bold" fill="#475569" text-anchor="middle">User</text>
+
+                    <!-- Entity 3: Attendance / الحضور -->
+                    <rect x="395" y="75" width="125" height="75" fill="#ffffff" stroke="#1e293b" stroke-width="2.5" rx="5"/>
+                    <text x="457" y="105" font-size="16" font-weight="900" fill="#0f172a" text-anchor="middle">الحضور</text>
+                    <text x="457" y="128" font-size="12" font-weight="bold" fill="#475569" text-anchor="middle">Attendance</text>
+
+                    <!-- Entity 4: Location / الموقع -->
+                    <rect x="585" y="75" width="115" height="75" fill="#ffffff" stroke="#1e293b" stroke-width="2.5" rx="5"/>
+                    <text x="642" y="105" font-size="16" font-weight="900" fill="#0f172a" text-anchor="middle">الموقع</text>
+                    <text x="642" y="128" font-size="12" font-weight="bold" fill="#475569" text-anchor="middle">Location</text>
+
+                    <!-- Relationship Lines between Entities -->
+                    <!-- Org to User -->
+                    <line x1="150" y1="112" x2="215" y2="112" stroke="#d97706" stroke-width="2.2"/>
+                    <path d="M 205 105 L 215 112 L 205 119" fill="none" stroke="#d97706" stroke-width="2.2"/>
+                    <text x="182" y="100" font-size="11" font-weight="900" fill="#d97706" text-anchor="middle">1:N</text>
+                    <text x="182" y="128" font-size="9" font-weight="bold" fill="#b45309" text-anchor="middle">(تضم)</text>
+
+                    <!-- User to Attendance -->
+                    <line x1="330" y1="112" x2="395" y2="112" stroke="#1e293b" stroke-width="2.2"/>
+                    <path d="M 385 105 L 395 112 L 385 119" fill="none" stroke="#1e293b" stroke-width="2.2"/>
+                    <text x="362" y="100" font-size="11" font-weight="900" fill="#1e293b" text-anchor="middle">1:N</text>
+                    <text x="362" y="128" font-size="9" font-weight="bold" fill="#475569" text-anchor="middle">(يسجل)</text>
+
+                    <!-- Attendance to Location -->
+                    <line x1="520" y1="112" x2="585" y2="112" stroke="#1e293b" stroke-width="2.2"/>
+                    <path d="M 530 105 L 520 112 L 530 119" fill="none" stroke="#1e293b" stroke-width="2.2"/>
+                    <text x="552" y="100" font-size="11" font-weight="900" fill="#1e293b" text-anchor="middle">N:1</text>
+                    <text x="552" y="128" font-size="9" font-weight="bold" fill="#475569" text-anchor="middle">(داخل)</text>
+
+                    <!-- Attributes for Organization (Ovals) -->
+                    <!-- Org ID (PK) -->
+                    <ellipse cx="48" cy="195" rx="34" ry="20" fill="#ffffff" stroke="#d97706" stroke-width="2"/>
+                    <text x="48" y="193" font-size="10.5" font-weight="bold" fill="#d97706" text-anchor="middle">Org_ID (PK)</text>
+                    <text x="48" y="206" font-size="8.5" fill="#92400e" text-anchor="middle">المعرف</text>
+                    <line x1="58" y1="175" x2="68" y2="150" stroke="#d97706" stroke-width="1.5"/>
+
+                    <!-- Org Code (UK) -->
+                    <ellipse cx="48" cy="268" rx="35" ry="20" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+                    <text x="48" y="265" font-size="10.5" font-weight="bold" fill="#b45309" text-anchor="middle">Org_Code</text>
+                    <text x="48" y="278" font-size="8.5" fill="#92400e" text-anchor="middle">كود المنشأة</text>
+                    <line x1="72" y1="252" x2="82" y2="150" stroke="#d97706" stroke-width="1.5"/>
+
+                    <!-- License Type -->
+                    <ellipse cx="62" cy="340" rx="38" ry="20" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+                    <text x="62" y="337" font-size="10" font-weight="bold" fill="#b45309" text-anchor="middle">License</text>
+                    <text x="62" y="350" font-size="8.5" fill="#92400e" text-anchor="middle">الترخيص</text>
+                    <line x1="82" y1="322" x2="92" y2="150" stroke="#d97706" stroke-width="1.5"/>
+
+                    <!-- Org Name -->
+                    <ellipse cx="125" cy="405" rx="34" ry="20" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+                    <text x="125" y="402" font-size="10.5" font-weight="bold" fill="#b45309" text-anchor="middle">Name</text>
+                    <text x="125" y="415" font-size="8.5" fill="#92400e" text-anchor="middle">اسم المنشأة</text>
+                    <line x1="120" y1="385" x2="102" y2="150" stroke="#d97706" stroke-width="1.5"/>
+
+                    <!-- Attributes for User (Ovals) -->
+                    <!-- User ID (PK) -->
+                    <ellipse cx="205" cy="200" rx="30" ry="20" fill="#ffffff" stroke="#0284c7" stroke-width="2"/>
+                    <text x="205" y="198" font-size="10.5" font-weight="bold" fill="#0284c7" text-anchor="middle">ID (PK)</text>
+                    <text x="205" y="211" font-size="8.5" fill="#0369a1" text-anchor="middle">المعرف</text>
+                    <line x1="220" y1="182" x2="245" y2="150" stroke="#0284c7" stroke-width="1.5"/>
+
+                    <!-- boundDeviceId -->
+                    <ellipse cx="225" cy="280" rx="44" ry="20" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+                    <text x="225" y="277" font-size="10" font-weight="bold" text-anchor="middle">boundDevice</text>
+                    <text x="225" y="290" font-size="8.5" fill="#475569" text-anchor="middle">قفل عتاد الهاتف</text>
+                    <line x1="240" y1="262" x2="260" y2="150" stroke="#475569" stroke-width="1.5"/>
+
+                    <!-- Email -->
+                    <ellipse cx="245" cy="355" rx="34" ry="20" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+                    <text x="245" y="352" font-size="10.5" font-weight="bold" text-anchor="middle">E-mail</text>
+                    <text x="245" y="365" font-size="8.5" fill="#475569" text-anchor="middle">البريد</text>
+                    <line x1="255" y1="336" x2="275" y2="150" stroke="#475569" stroke-width="1.5"/>
+
+                    <!-- Attributes for Attendance (Ovals) -->
+                    <!-- Attendance ID (PK) -->
+                    <ellipse cx="360" cy="205" rx="30" ry="20" fill="#ffffff" stroke="#0284c7" stroke-width="2"/>
+                    <text x="360" y="203" font-size="10.5" font-weight="bold" fill="#0284c7" text-anchor="middle">ID (PK)</text>
+                    <text x="360" y="216" font-size="8.5" fill="#0369a1" text-anchor="middle">المعرف</text>
+                    <line x1="375" y1="188" x2="415" y2="150" stroke="#0284c7" stroke-width="1.5"/>
+
+                    <!-- Date & Time -->
+                    <ellipse cx="395" cy="288" rx="38" ry="20" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+                    <text x="395" y="285" font-size="10" font-weight="bold" text-anchor="middle">DateTime</text>
+                    <text x="395" y="298" font-size="8.5" fill="#475569" text-anchor="middle">التاريخ والوقت</text>
+                    <line x1="412" y1="269" x2="440" y2="150" stroke="#475569" stroke-width="1.5"/>
+
+                    <!-- Distance -->
+                    <ellipse cx="440" cy="365" rx="34" ry="20" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+                    <text x="440" y="362" font-size="10" font-weight="bold" text-anchor="middle">Distance</text>
+                    <text x="440" y="375" font-size="8.5" fill="#475569" text-anchor="middle">المسافة</text>
+                    <line x1="448" y1="346" x2="462" y2="150" stroke="#475569" stroke-width="1.5"/>
+
+                    <!-- isMock (Anti-Spoof flag) -->
+                    <ellipse cx="505" cy="290" rx="34" ry="20" fill="#ffffff" stroke="#b91c1c" stroke-width="1.8"/>
+                    <text x="505" y="287" font-size="10" font-weight="bold" fill="#b91c1c" text-anchor="middle">isMock</text>
+                    <text x="505" y="300" font-size="8.5" fill="#b91c1c" text-anchor="middle">كشف التزييف</text>
+                    <line x1="495" y1="271" x2="480" y2="150" stroke="#b91c1c" stroke-width="1.5"/>
+
+                    <!-- Attributes for Location (Ovals) -->
+                    <!-- Location ID (PK) -->
+                    <ellipse cx="580" cy="210" rx="30" ry="20" fill="#ffffff" stroke="#0284c7" stroke-width="2"/>
+                    <text x="580" y="208" font-size="10.5" font-weight="bold" fill="#0284c7" text-anchor="middle">ID (PK)</text>
+                    <text x="580" y="221" font-size="8.5" fill="#0369a1" text-anchor="middle">المعرف</text>
+                    <line x1="595" y1="192" x2="615" y2="150" stroke="#0284c7" stroke-width="1.5"/>
+
+                    <!-- Range / Radius -->
+                    <ellipse cx="610" cy="295" rx="34" ry="20" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+                    <text x="610" y="292" font-size="10.5" font-weight="bold" text-anchor="middle">Range</text>
+                    <text x="610" y="305" font-size="8.5" fill="#475569" text-anchor="middle">نطاق الدائرة</text>
+                    <line x1="620" y1="276" x2="635" y2="150" stroke="#475569" stroke-width="1.5"/>
+
+                    <!-- Lat / Long -->
+                    <ellipse cx="665" cy="368" rx="38" ry="20" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+                    <text x="665" y="365" font-size="10" font-weight="bold" text-anchor="middle">Lat/Long</text>
+                    <text x="665" y="378" font-size="8.5" fill="#475569" text-anchor="middle">الإحداثيات</text>
+                    <line x1="658" y1="349" x2="650" y2="150" stroke="#475569" stroke-width="1.5"/>
+
+                    <!-- Location Name -->
+                    <ellipse cx="690" cy="225" rx="38" ry="20" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+                    <text x="690" y="222" font-size="10" font-weight="bold" text-anchor="middle">Loc_Name</text>
+                    <text x="690" y="235" font-size="8.5" fill="#475569" text-anchor="middle">اسم المقر</text>
+                    <line x1="678" y1="207" x2="665" y2="150" stroke="#475569" stroke-width="1.5"/>
+                </svg>
+                <div class="diagram-caption">شكل (3.3): مخطط الكيانات والعلاقات (ERD) الشامل للمنظومة السحابية المتعددة</div>
+            </div>
+            <div class="page-footer"><span>نظام الحضور الذكي - جامعة سبأ</span><span>١٤</span></div>
+        </section>
+
+        <!-- ================= PAGE 15: SEQUENCE & DFD CONTEXT ================= -->
+        <section class="page" id="page-15">
+            <h3 class="section-header" style="font-size: 15px; margin-top: 0;">: Sequence Diagram</h3>
+
+            <div class="diagram-box" style="padding: 12px; margin: 8px 0;">
+                <!-- Exact Sequence Diagram matching Top of PDF Page 15 -->
+                <svg viewBox="0 0 650 250" width="600" height="225" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <marker id="seq-arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                            <path d="M 0 1 L 10 5 L 0 9 z" fill="#1e293b" />
+                        </marker>
+                    </defs>
+
+                    <!-- Lifeline Headers (Boxes) -->
+                    <rect x="30" y="10" width="90" height="35" rx="3" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+                    <text x="75" y="32" font-size="12" font-weight="bold" text-anchor="middle">المستخدم</text>
+
+                    <rect x="160" y="10" width="90" height="35" rx="3" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+                    <text x="205" y="32" font-size="12" font-weight="bold" text-anchor="middle">تطبيق الجوال</text>
+
+                    <rect x="290" y="10" width="95" height="35" rx="3" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+                    <text x="337" y="32" font-size="12" font-weight="bold" text-anchor="middle">مستشعر البصمة</text>
+
+                    <rect x="420" y="10" width="90" height="35" rx="3" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+                    <text x="465" y="32" font-size="12" font-weight="bold" text-anchor="middle">خدمة GPS</text>
+
+                    <rect x="540" y="10" width="90" height="35" rx="3" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+                    <text x="585" y="32" font-size="12" font-weight="bold" text-anchor="middle">قاعدة البيانات</text>
+
+                    <!-- Vertical Lifelines (Dashed) -->
+                    <line x1="75" y1="45" x2="75" y2="240" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4,4"/>
+                    <line x1="205" y1="45" x2="205" y2="240" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4,4"/>
+                    <line x1="337" y1="45" x2="337" y2="240" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4,4"/>
+                    <line x1="465" y1="45" x2="465" y2="240" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4,4"/>
+                    <line x1="585" y1="45" x2="585" y2="240" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4,4"/>
+
+                    <!-- Activation Boxes -->
+                    <rect x="70" y="65" width="10" height="150" fill="#f8fafc" stroke="#334155" stroke-width="1"/>
+                    <rect x="200" y="75" width="10" height="135" fill="#f8fafc" stroke="#334155" stroke-width="1"/>
+
+                    <!-- Messages -->
+                    <!-- 1. Request Attendance -->
+                    <line x1="80" y1="75" x2="198" y2="75" stroke="#1e293b" stroke-width="1.5" marker-end="url(#seq-arrow)"/>
+                    <text x="140" y="70" font-size="11" font-weight="bold" text-anchor="middle">طلب تسجيل حضور</text>
+
+                    <!-- 2. Read Biometrics -->
+                    <line x1="210" y1="105" x2="332" y2="105" stroke="#1e293b" stroke-width="1.5" marker-end="url(#seq-arrow)"/>
+                    <text x="270" y="100" font-size="11" font-weight="bold" text-anchor="middle">قراءة البصمة</text>
+
+                    <!-- 3. Verify Location -->
+                    <line x1="210" y1="135" x2="460" y2="135" stroke="#1e293b" stroke-width="1.5" marker-end="url(#seq-arrow)"/>
+                    <text x="400" y="125" font-size="11" font-weight="bold" text-anchor="middle">التحقق من الموقع</text>
+
+                    <!-- 4. Send Data to DB -->
+                    <line x1="210" y1="165" x2="580" y2="165" stroke="#1e293b" stroke-width="1.5" marker-end="url(#seq-arrow)"/>
+                    <text x="520" y="155" font-size="11" font-weight="bold" text-anchor="middle">إرسال البيانات</text>
+
+                    <!-- 5. DB Success Confirmation -->
+                    <line x1="580" y1="190" x2="212" y2="190" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="3,3" marker-end="url(#seq-arrow)"/>
+                    <text x="400" y="185" font-size="11" font-weight="bold" fill="#16a34a" text-anchor="middle">تأكيد النجاح</text>
+
+                    <!-- 6. Return Success to User -->
+                    <line x1="200" y1="210" x2="82" y2="210" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="3,3" marker-end="url(#seq-arrow)"/>
+                    <text x="140" y="205" font-size="11" font-weight="bold" fill="#16a34a" text-anchor="middle">تم تسجيل الحضور بنجاح</text>
+                </svg>
+            </div>
+
+            <h3 class="section-header" style="font-size: 15px; margin-top: 5px;">: DFD (Context)</h3>
+
+            <div class="diagram-box" style="padding: 10px; margin: 6px 0;">
+                <!-- Comprehensive DFD Context Diagram with all 3 Stakeholders -->
+                <svg viewBox="0 0 680 275" width="620" height="235" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <marker id="dfd-arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                            <path d="M 0 1 L 10 5 L 0 9 z" fill="#1e293b" />
+                        </marker>
+                        <marker id="dfd-arrow-gold" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                            <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
+                        </marker>
+                    </defs>
+
+                    <!-- Top Entity: Super Admin (مالك النظام العام) -->
+                    <rect x="250" y="5" width="170" height="40" fill="#fffbeb" stroke="#d97706" stroke-width="2" rx="3"/>
+                    <text x="335" y="29" font-size="12" font-weight="bold" fill="#92400e" text-anchor="middle">مالك النظام (Super Admin)</text>
+
+                    <!-- Left Entity: User (المستخدم) -->
+                    <rect x="30" y="85" width="105" height="55" fill="#ffffff" stroke="#1e293b" stroke-width="2" rx="3"/>
+                    <text x="82" y="118" font-size="13" font-weight="bold" text-anchor="middle">الموظف</text>
+
+                    <!-- Center Process: Multi-Tenant Smart Attendance System (Circle) -->
+                    <circle cx="335" cy="115" r="48" fill="#ffffff" stroke="#107c41" stroke-width="2.5"/>
+                    <text x="335" y="112" font-size="12.5" font-weight="bold" fill="#107c41" text-anchor="middle">نظام الحضور</text>
+                    <text x="335" y="128" font-size="12.5" font-weight="bold" fill="#107c41" text-anchor="middle">الذكي (SaaS)</text>
+
+                    <!-- Right Entity: Org HR Admin (إدارة المنشأة) -->
+                    <rect x="535" y="85" width="115" height="55" fill="#ffffff" stroke="#1e293b" stroke-width="2" rx="3"/>
+                    <text x="592" y="118" font-size="13" font-weight="bold" text-anchor="middle">إدارة المنشأة (HR)</text>
+
+                    <!-- Bottom Store: Central Database -->
+                    <path d="M 275 210 L 395 210 M 275 255 L 395 255 M 275 210 L 275 255" stroke="#1e293b" stroke-width="2" fill="none"/>
+                    <text x="335" y="238" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="middle">قاعدة البيانات السحابية</text>
+
+                    <!-- Flows -->
+                    <!-- Super Admin to System -->
+                    <line x1="335" y1="45" x2="335" y2="65" stroke="#d97706" stroke-width="1.8" marker-end="url(#dfd-arrow-gold)"/>
+                    <text x="390" y="55" font-size="10" font-weight="bold" fill="#b45309">إضافة المنشآت وتوليد الكود</text>
+
+                    <!-- User to System: Biometric & Location Data -->
+                    <line x1="135" y1="110" x2="285" y2="110" stroke="#334155" stroke-width="1.8" marker-end="url(#dfd-arrow)"/>
+                    <text x="210" y="103" font-size="10" font-weight="bold" text-anchor="middle">بيانات الحضور (بصمة + موقع)</text>
+
+                    <!-- System to User: Confirmation -->
+                    <line x1="285" y1="125" x2="135" y2="125" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="3,3" marker-end="url(#dfd-arrow)"/>
+                    <text x="210" y="137" font-size="9.5" font-weight="bold" fill="#16a34a" text-anchor="middle">تأكيد الحضور والجدول</text>
+
+                    <!-- HR to System: User & Geofence Settings -->
+                    <path d="M 590 85 L 590 60 L 460 60 L 375 80" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#dfd-arrow)"/>
+                    <text x="500" y="54" font-size="10" font-weight="bold" text-anchor="middle">ضبط النطاق وفك الأجهزة</text>
+
+                    <!-- System to HR: Live Reports -->
+                    <line x1="385" y1="115" x2="533" y2="115" stroke="#334155" stroke-width="1.8" marker-end="url(#dfd-arrow)"/>
+                    <text x="460" y="108" font-size="10" font-weight="bold" text-anchor="middle">تقارير الحضور المباشرة</text>
+
+                    <!-- System to DB: Store Records -->
+                    <line x1="335" y1="163" x2="335" y2="208" stroke="#334155" stroke-width="1.8" marker-end="url(#dfd-arrow)"/>
+                    <text x="385" y="185" font-size="9.5" font-weight="bold">تخزين السجلات</text>
+                </svg>
+            </div>
+            <div class="page-footer"><span>نظام الحضور الذكي - جامعة سبأ</span><span>١٥</span></div>
+        </section>
+
+        <!-- ================= PAGE 16: CHAPTER 4 & TIMELINE ================= -->
+        <section class="page" id="page-16">
+            <h2 class="chapter-header">الفصل الرابع: خطة العمل (Project Plan)</h2>
+
+            <h3 class="section-header">4.1 الجدول الزمني للمشروع (Project Timeline)</h3>
+
+            <div class="diagram-box" style="padding: 20px;">
+                <!-- Gantt Chart Timeline SVG matching PDF Page 16 -->
+                <svg viewBox="0 0 680 440" width="620" height="400" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="0" y="0" width="680" height="440" fill="#f8fafc" rx="8" stroke="#cbd5e1" stroke-width="1"/>
+                    <text x="340" y="40" font-size="22" font-weight="900" fill="#1e293b" text-anchor="middle">الجدول الزمني</text>
+
+                    <!-- Header Timeline Weeks (1 to 10) -->
+                    <!-- Week 10 to Week 1 from Right to Left for RTL -->
+                    <g font-size="11" font-weight="bold" fill="#64748b" text-anchor="middle">
+                        <text x="590" y="75">أسبوع 1</text>
+                        <text x="540" y="75">أسبوع 2</text>
+                        <text x="490" y="75">أسبوع 3</text>
+                        <text x="440" y="75">أسبوع 4</text>
+                        <text x="390" y="75">أسبوع 5</text>
+                        <text x="340" y="75">أسبوع 6</text>
+                        <text x="290" y="75">أسبوع 7</text>
+                        <text x="240" y="75">أسبوع 8</text>
+                        <text x="190" y="75">أسبوع 9</text>
+                        <text x="140" y="75">أسبوع 10</text>
+                    </g>
+                    <line x1="80" y1="85" x2="630" y2="85" stroke="#cbd5e1" stroke-width="1.5"/>
+
+                    <!-- Task 1: Analysis & Design -->
+                    <text x="630" y="115" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="end">تحليل الطلبات وتصميم النظام</text>
+                    <rect x="520" y="102" width="100" height="18" rx="9" fill="#3b82f6"/>
+
+                    <!-- Task 2: Field Data Collection -->
+                    <text x="630" y="150" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="end">تصميم وتجميع البيانات الميدانية</text>
+                    <rect x="470" y="137" width="90" height="18" rx="9" fill="#f97316"/>
+
+                    <!-- Task 3: Database Design -->
+                    <text x="630" y="185" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="end">تصميم قاعدة البيانات وربطها</text>
+                    <rect x="420" y="172" width="90" height="18" rx="9" fill="#64748b"/>
+
+                    <!-- Task 4: Mobile UI Programming -->
+                    <text x="630" y="220" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="end">برمجة الواجهة والواجهات الأمامية</text>
+                    <rect x="370" y="207" width="90" height="18" rx="9" fill="#eab308"/>
+
+                    <!-- Task 5: GPS & Biometrics Integration -->
+                    <text x="630" y="255" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="end">ربط الـ GPS والبصمة وكشف التزييف</text>
+                    <rect x="320" y="242" width="100" height="18" rx="9" fill="#60a5fa"/>
+
+                    <!-- Task 6: HR Dashboard Development -->
+                    <text x="630" y="290" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="end">بناء لوحة تحكم الإدارة</text>
+                    <rect x="270" y="277" width="100" height="18" rx="9" fill="#22c55e"/>
+
+                    <!-- Task 7: Device Binding Configuration -->
+                    <text x="630" y="325" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="end">تهيئة النظام وقفل الأجهزة</text>
+                    <rect x="230" y="312" width="80" height="18" rx="9" fill="#6366f1"/>
+
+                    <!-- Task 8: Optimization & Bug Fixing -->
+                    <text x="630" y="360" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="end">تحسين الأداء وإصلاح الأخطاء</text>
+                    <rect x="180" y="347" width="80" height="18" rx="9" fill="#78716c"/>
+
+                    <!-- Task 9: Report & Final Docs -->
+                    <text x="630" y="395" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="end">إعداد الوثائق والتقرير النهائي</text>
+                    <rect x="130" y="382" width="90" height="18" rx="9" fill="#a855f7"/>
+
+                    <!-- Task 10: Presentation & Defense -->
+                    <text x="630" y="425" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="end">العرض التقديمي والمناقشة</text>
+                    <rect x="110" y="415" width="45" height="16" rx="8" fill="#0f172a"/>
+                </svg>
+                <div class="diagram-caption">شكل (4.1): مخطط جانت (Gantt Chart) الزمني لتنفيذ مراحل المشروع</div>
+            </div>
+            <div class="page-footer"><span>نظام الحضور الذكي - جامعة سبأ</span><span>١٦</span></div>
+        </section>
+
+        <!-- ================= PAGE 17: TECH, RISKS & CONCLUSION ================= -->
+        <section class="page" id="page-17">
+            <h3 class="section-header">4.2 الأدوات والتقنيات المستخدمة (Tools and Technologies)</h3>
+            <ul>
+                <li><strong>Kotlin & Jetpack Compose :</strong> لبناء واجهات تطبيق أندرويد الأصلي بنمط Material 3.</li>
+                <li><strong>Firebase Firestore / MySQL :</strong> لتخزين البيانات السحابية المركزية والمزامنة اللحظية.</li>
+                <li><strong>Google Maps & FusedLocation API :</strong> لتحديد الموقع الجغرافي بالأقمار الصناعية وحساب النطاق.</li>
+                <li><strong>BiometricPrompt API :</strong> للتحقق من بصمة المستخدم المشفرة عتادياً.</li>
+                <li><strong>Visual Studio Code & Android Studio :</strong> بيئة التطوير البرمجية.</li>
+                <li><strong>GitHub :</strong> لحفظ نسخ المشروع ومتابعة التطوير.</li>
+            </ul>
+
+            <h3 class="section-header">4.3 المخاطر المحتملة وخطة التخفيف (Risks and Mitigation Plan)</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 25%;">الخطر</th>
+                        <th style="width: 35%;">الأثر</th>
+                        <th style="width: 40%;">الحل المقترح والمطبق</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>فشل التحقق من الموقع</strong></td>
+                        <td>المستخدم غير داخل النطاق</td>
+                        <td>تحسين خوارزمية تحديد الموقع بنطاق مرن (300 متر لمجمع كليات سبأ).</td>
+                    </tr>
+                    <tr>
+                        <td><strong>ضعف الاتصال بالإنترنت</strong></td>
+                        <td>تأخر تسجيل الحضور</td>
+                        <td>حفظ الحضور مؤقتاً في الجهاز (Room) وإرساله لاحقاً وتلقائياً.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>أخطاء في قراءة البصمة</strong></td>
+                        <td>عدم تسجيل الحضور</td>
+                        <td>إتاحة إعادة المحاولة أو إدخال بديل معتمد من الإدارة.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>محاولات تزييف الموقع</strong></td>
+                        <td>تسجيل حضور وهمي (Fake GPS)</td>
+                        <td>فحص دوال النظام وحظر العملية وتوثيق إنذار أمني في <code style="background:#f1f5f9; padding:2px 4px;">security_alerts</code>.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>فقدان البيانات</strong></td>
+                        <td>تعطّل النظام</td>
+                        <td>نسخ احتياطي دوري للبيانات في السحابة.</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h3 class="section-header">4.4 الخاتمة (Conclusion) :</h3>
+            <p>
+                يُعد هذا المشروع خطوة مهمة نحو تطوير نظام حضور ذكي يعتمد على التقنيات الحديثة لضمان الدقة والشفافية. من المتوقع أن يساهم في رفع كفاءة المؤسسات التعليمية والإدارية من خلال تقليل الأخطاء وتسهيل عملية المراقبة والمتابعة.
+            </p>
+
+            <h3 class="section-header">4.5 النتائج :</h3>
+            <ul>
+                <li>تم تطوير تطبيق فعال لنظام الحضور يستخدم تقنيتي البصمة والموقع الجغرافي، مما ساهم في تقليل الغياب والتلاعب في تسجيل الحضور.</li>
+                <li>أتاح التطبيق لإدارة الموارد البشرية متابعة حضور وانصراف الموظفين بدقة في الوقت الفعلي، مع تقارير منظمة وسهلة التحليل.</li>
+                <li>النظام قدم للموظفين تجربة سهلة الاستخدام، حيث يمكنهم تسجيل حضورهم بسرعة دون الحاجة للانتظار أو الأوراق التقليدية.</li>
+                <li>زيادة مستوى الأمان والموثوقية مقارنة بالأنظمة التقليدية، من خلال دمج التحقق البيومتري، الموقع الجغرافي، كشف التزييف، وقفل الجهاز.</li>
+                <li>التطبيق وفر بيانات قابلة للتصدير، مما يسهل استخدامه في تقييم الأداء وإعداد التقارير الإدارية.</li>
+            </ul>
+            <div class="page-footer"><span>نظام الحضور الذكي - جامعة سبأ</span><span>١٧</span></div>
+        </section>
+
+        <!-- ================= PAGE 18: FUTURE RECOMMENDATIONS ================= -->
+        <section class="page" id="page-18">
+            <h3 class="section-header" style="margin-top: 25px;">4.6 التوصيات المستقبلية :</h3>
+            <ul>
+                <li>إضافة دعم التعرف على الوجه كخيار بديل للبصمة لزيادة الأمان ودقة التعرف على الموظفين.</li>
+                <li>تحسين واجهة المستخدم لتصبح أكثر بساطة وسلاسة، خصوصاً للموظفين غير المتمرسين بالتقنيات الحديثة.</li>
+                <li>دمج النظام مع أنظمة الموارد البشرية وإدارة المؤسسات <strong>(ERP)</strong> لتحديث البيانات بشكل تلقائي وربط الحضور بنصاب ساعات العمل.</li>
+                <li>تطوير ميزة الإشعارات والتنبيهات لإبلاغ الموظفين أو مدراء الإدارات عند تسجيل الحضور أو الغياب بشكل غير معتاد ومواعيد الورديات.</li>
+                <li>تحسين أداء التطبيق في ظروف ضعف الإنترنت أو الأجهزة ذات الإمكانيات المحدودة لضمان استمرارية العمل بدون انقطاع.</li>
+                <li>إضافة تحليلات متقدمة مثل إحصائيات الانضباط الوظيفي والتنبؤ بنسب الحضور لتحسين التخطيط الإداري والمؤسسي.</li>
+            </ul>
+            <div class="page-footer"><span>نظام الحضور الذكي - جامعة سبأ</span><span>١٨</span></div>
+        </section>
+
+        <!-- ================= PAGE 19: REFERENCES ================= -->
+        <section class="page" id="page-19">
+            <h2 class="chapter-header" style="text-align: center;">قائمة المراجع (References)</h2>
+            <ul style="list-style-type: disc; margin-right: 25px; line-height: 2;">
+                <li><strong>Jain, A. K., Ross, A., & Prabhakar, S. (2004).</strong> An introduction to biometric recognition. <em>IEEE Transactions on Circuits and Systems for Video Technology</em>, 14(1), 4–20. https://doi.org/10.1109/TCSVT.2003.818349</li>
+                <li><strong>Zafar, S., & Khalid, A. (2012).</strong> Fingerprint verification based automated attendance system. <em>2012 International Conference on Education Technology and Computer (ICETC)</em>, 123–127. IEEE.</li>
+                <li><strong>Hightower, J., & Borriello, G. (2001).</strong> Location systems for ubiquitous computing. <em>Computer</em>, 34(8), 57–66. https://doi.org/10.1109/2.940014</li>
+                <li><strong>Rizos, C., & Han, S. (2002).</strong> Quality assessment of GPS-based location services. <em>The Journal of Navigation</em>, 55(1), 51–65. https://doi.org/10.1017/S0373463301001621</li>
+                <li><strong>Patil, S., & Kale, S. (2013).</strong> Mobile based attendance system using biometrics and GPS. <em>International Journal of Computer Applications</em>, 79(6), 36–39. https://doi.org/10.5120/13764-1630</li>
+                <li><strong>Kaur, A., & Kaur, R. (2018).</strong> Smart attendance management system using Android and biometrics. <em>International Journal of Computer Applications</em>, 180(21), 23–27.</li>
+                <li><strong>Ahmed, M., & Khan, S. (2020).</strong> A GPS and biometric based attendance system for educational institutions. <em>International Journal of Innovative Technology and Exploring Engineering (IJITEE)</em>, 9(4), 155–160.</li>
+            </ul>
+            <div class="page-footer"><span>نظام الحضور الذكي - جامعة سبأ</span><span>١٩</span></div>
+        </section>
+
+    </div>
+
+</body>
+</html>

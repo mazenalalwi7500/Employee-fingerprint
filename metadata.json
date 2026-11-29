@@ -1,0 +1,8 @@
+{
+  "name": "دوامك بضغطة زر",
+  "description": "تطبيق الموظفين - دوامك بضغطة زر (الحضور والانصراف الذكي)",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

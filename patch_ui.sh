@@ -1,0 +1,1 @@
+sed -i 's/text = "الرقم الوظيفي: $loggedInEmpCode",/text = "الرقم الوظيفي: $loggedInEmpCode | معرّف الجهاز: ${viewModel.currentDeviceId.take(8)}",/' app/src/main/java/com/example/ui/screens/EmployeeAppScreen.kt
