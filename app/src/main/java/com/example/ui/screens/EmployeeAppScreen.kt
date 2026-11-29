@@ -32,7 +32,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -59,11 +61,13 @@ import com.example.viewmodel.CloudBranchLocation
 import com.example.viewmodel.EmployeeNotificationItem
 import com.example.viewmodel.EmployeeRequestItem
 import com.example.viewmodel.MainViewModel
+import com.example.viewmodel.PunchFeedbackGreeting
 import com.example.viewmodel.VerificationState
 import com.example.viewmodel.WorkShiftItem
 import com.example.viewmodel.DayWorkSchedule
 import com.example.viewmodel.formatDisplayTimeAr
 import com.example.viewmodel.getTodayDayKey
+import kotlinx.coroutines.delay
 
 private fun parseDynamicOrgColor(hex: String?, orgName: String, orgType: String): Color {
     if (!hex.isNullOrBlank()) {
@@ -87,10 +91,12 @@ fun EmployeeAppScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val records by viewModel.attendanceRecords.collectAsState()
     val isCheckedIn by viewModel.isCheckedIn.collectAsState()
     val verificationState by viewModel.verificationState.collectAsState()
     val verificationMsg by viewModel.verificationMessage.collectAsState()
+    val punchGreeting by viewModel.punchFeedbackGreeting.collectAsState()
     val isMockDetected by viewModel.isMockLocationDetected.collectAsState()
     val distanceMeters by viewModel.simulatedDistanceMeters.collectAsState()
     val geofenceRadius by viewModel.geofenceRadiusMeters.collectAsState()
@@ -129,11 +135,29 @@ fun EmployeeAppScreen(
         parseDynamicOrgColor(orgPrimaryColorHex, joinedOrgName, activeOrgType)
     }
 
+    LaunchedEffect(punchGreeting?.id) {
+        if (punchGreeting != null) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            delay(7500)
+            viewModel.dismissPunchFeedbackGreeting()
+        }
+    }
+
+    punchGreeting?.let { greeting ->
+        PunchGreetingDialog(
+            greeting = greeting,
+            orgCode = joinedOrgCode,
+            orgLogoBase64 = orgLogoBase64,
+            brandColor = brandColor,
+            onDismiss = { viewModel.dismissPunchFeedbackGreeting() }
+        )
+    }
+
     if (showWeeklyScheduleDialog) {
         WeeklyScheduleDialog(
             schedule = employeeWeeklySchedule,
             workSystem = employeeWorkSystem,
-            orgName = joinedOrgName.ifBlank { "جامعة سبأ" },
+            orgName = joinedOrgName.ifBlank { joinedOrgCode.ifBlank { "مؤسستك" } },
             brandColor = brandColor,
             onDismiss = { showWeeklyScheduleDialog = false },
             onTriggerShiftStart = { viewModel.triggerShiftStartTestNotification() },
@@ -865,8 +889,8 @@ private fun HomePunchTabContent(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
-                                val buttonMainText = if (isCheckedIn) "إنهاء الدوام" else (if (completedSessions > 0) "حضور فترة جديدة" else "صباح الخير!")
-                                val buttonSubText = if (isCheckedIn) "ختام الدوام، نلقاك لاحقاً" else (if (completedSessions > 0) "الفترة ${completedSessions + 1}" else "ابدأ يومك")
+                                val buttonMainText = if (isCheckedIn) "إنهاء الدوام" else (if (completedSessions > 0) "حضور فترة جديدة" else "تسجيل الحضور")
+                                val buttonSubText = if (isCheckedIn) "شكراً لجهودك اليوم" else (if (completedSessions > 0) "الفترة ${completedSessions + 1}" else "نتمنى لك يوماً موفقاً")
                                 Icon(
                                     imageVector = if (isCheckedIn) Icons.Default.CheckCircle else Icons.Default.Fingerprint,
                                     contentDescription = buttonMainText,
@@ -923,10 +947,10 @@ private fun HomePunchTabContent(
                                     Spacer(modifier = Modifier.width(10.dp))
                                 } else {
                                     Icon(
-                                        imageVector = if (verificationState == VerificationState.SUCCESS) Icons.Default.Verified
-                                        else Icons.Default.Warning,
+                                        imageVector = if (verificationState == VerificationState.ERROR) Icons.Default.Warning
+                                        else Icons.Default.Verified,
                                         contentDescription = null,
-                                        tint = if (verificationState == VerificationState.SUCCESS) EmeraldGreen else CrimsonError,
+                                        tint = if (verificationState == VerificationState.ERROR) CrimsonError else EmeraldGreen,
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
@@ -2683,6 +2707,239 @@ fun NotificationCenterDialog(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PunchGreetingDialog(
+    greeting: PunchFeedbackGreeting,
+    orgCode: String,
+    orgLogoBase64: String?,
+    brandColor: Color,
+    onDismiss: () -> Unit
+) {
+    val accentColor = if (greeting.isCheckOut) EmeraldGreen else brandColor
+    val containerAccent = if (greeting.isCheckOut) EmeraldGreenContainer else brandColor.copy(alpha = 0.16f)
+
+    var visible by remember(greeting.id) { mutableStateOf(false) }
+    LaunchedEffect(greeting.id) {
+        visible = true
+    }
+    val cardScale by animateFloatAsState(
+        targetValue = if (visible) 1f else 0.9f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "greetingScale"
+    )
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.9f)
+                .widthIn(max = 460.dp)
+                .scale(cardScale)
+                .testTag("punch_greeting_dialog"),
+            shape = RoundedCornerShape(24.dp),
+            color = DarkSurface,
+            border = BorderStroke(1.5.dp, accentColor.copy(alpha = 0.7f)),
+            tonalElevation = 10.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                accentColor.copy(alpha = 0.18f),
+                                DarkSurface,
+                                DarkCardBg
+                            )
+                        )
+                    )
+                    .padding(horizontal = 22.dp, vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    ) {
+                        OrgLogoAvatar(
+                            logoBase64 = orgLogoBase64,
+                            fallbackIcon = Icons.Default.Business,
+                            accentColor = brandColor,
+                            size = 34.dp,
+                            cornerRadius = 10.dp,
+                            orgName = greeting.orgName,
+                            orgCode = orgCode
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = greeting.orgName,
+                            color = TextPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Surface(
+                        color = containerAccent,
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.4f))
+                    ) {
+                        Text(
+                            text = if (greeting.isCheckOut) "توثيق انصراف" else "توثيق حضور",
+                            color = accentColor,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(18.dp))
+
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(accentColor.copy(alpha = 0.32f), accentColor.copy(alpha = 0.08f))
+                            )
+                        )
+                        .border(2.dp, accentColor, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (greeting.isCheckOut) Icons.Default.Favorite else Icons.Default.Verified,
+                        contentDescription = if (greeting.isCheckOut) "تم تسجيل الانصراف" else "تم تسجيل الحضور",
+                        tint = accentColor,
+                        modifier = Modifier.size(38.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Text(
+                    text = greeting.headline,
+                    color = TextPrimary,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 26.sp
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Surface(
+                    color = DarkCardBg.copy(alpha = 0.85f),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, DarkSurfaceBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = greeting.warmMessage,
+                        color = TextPrimary.copy(alpha = 0.94f),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 22.sp,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        color = DarkSurfaceVariant.copy(alpha = 0.7f),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AccessTime,
+                                contentDescription = null,
+                                tint = accentColor,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = greeting.timeStr,
+                                color = TextPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    Surface(
+                        color = DarkSurfaceVariant.copy(alpha = 0.7f),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.LocationOn,
+                                contentDescription = null,
+                                tint = accentColor,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = greeting.branchName,
+                                color = TextPrimary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(18.dp))
+
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("dismiss_punch_greeting_button"),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = accentColor,
+                        contentColor = Color.Black
+                    ),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text(
+                        text = if (greeting.isCheckOut) "شكراً • في أمان الله" else "شكراً • يوم موفق",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
                 }
             }
         }

@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>التوثيق الهندسي الشامل لمنظومة Prism Trust</title>
+  <style>
+    :root {
+      --bg: #071321;
+      --surface: #0d1f33;
+      --surface-2: #122943;
+      --border: #1e3d5c;
+      --cyan: #4cd7f6;
+      --green: #4edea3;
+      --amber: #f6c453;
+      --red: #ff6b6b;
+      --text: #eef4fa;
+      --muted: #9eb3c8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 18px 60px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", "Tahoma", "Cairo", sans-serif;
+      line-height: 1.75;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+    .hero {
+      background: linear-gradient(135deg, #0b2239 0%, #102e4b 100%);
+      border: 1px solid var(--border);
+      border-right: 5px solid var(--cyan);
+      border-radius: 16px;
+      padding: 26px 28px;
+      margin-bottom: 24px;
+    }
+    .hero h1 {
+      margin: 0 0 8px;
+      color: var(--cyan);
+      font-size: 26px;
+    }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .badge {
+      background: rgba(76, 215, 246, 0.12);
+      color: var(--cyan);
+      border: 1px solid rgba(76, 215, 246, 0.35);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .badge.warn {
+      background: rgba(246, 196, 83, 0.12);
+      color: var(--amber);
+      border-color: rgba(246, 196, 83, 0.35);
+    }
+    .badge.ok {
+      background: rgba(78, 222, 163, 0.12);
+      color: var(--green);
+      border-color: rgba(78, 222, 163, 0.35);
+    }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 24px;
+      margin-bottom: 22px;
+    }
+    h2 {
+      margin: 0 0 14px;
+      color: var(--cyan);
+      font-size: 20px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+    h3 {
+      margin: 18px 0 8px;
+      color: var(--green);
+      font-size: 16px;
+    }
+    ul, ol {
+      margin: 6px 0 12px;
+      padding-right: 22px;
+    }
+    li { margin-bottom: 6px; }
+    .alert {
+      background: rgba(246, 196, 83, 0.08);
+      border: 1px solid rgba(246, 196, 83, 0.35);
+      border-right: 4px solid var(--amber);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin: 12px 0;
+    }
+    .alert strong { color: var(--amber); }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px;
+      margin-top: 12px;
+    }
+    .card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .card h4 {
+      margin: 0 0 8px;
+      color: var(--cyan);
+      font-size: 16px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+      font-size: 14px;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      text-align: right;
+      vertical-align: top;
+    }
+    th {
+      background: #102a45;
+      color: var(--cyan);
+      font-weight: 700;
+    }
+    tr:nth-child(even) td {
+      background: rgba(255,255,255,0.02);
+    }
+    code {
+      background: rgba(76, 215, 246, 0.12);
+      color: #9be8ff;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-family: Consolas, monospace;
+      font-size: 13px;
+      direction: ltr;
+      display: inline-block;
+    }
+    .flow-step {
+      background: var(--surface-2);
+      border-right: 4px solid var(--green);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 12px;
+    }
+    .flow-step b { color: var(--green); }
+    @media print {
+      body { background: #fff; color: #111; padding: 0; }
+      section, .hero, .card, .flow-step {
+        background: #fff !important;
+        color: #111 !important;
+        border-color: #cbd5e1 !important;
+      }
+      h1, h2, th { color: #0f4c81 !important; }
+      h3, .flow-step b { color: #0f766e !important; }
+      code { background: #f1f5f9; color: #0f172a; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="hero">
+      <h1>التوثيق الهندسي الشامل لمنظومة Prism Trust</h1>
+      <p>المرجع الكامل لمكونات المنصات الثلاث، العقد السحابي المشترك (Firestore Schema)، وآلية التواصل وسير العمليات من البداية للنهاية.</p>
+      <div class="meta">
+        <span class="badge ok">تطبيق الأندرويد: مبني ويُترجم بنجاح</span>
+        <span class="badge warn">منصتا الويب: مشاريع مستقلة خارج هذه المساحة</span>
+        <span class="badge">Firebase Project: prism-trust</span>
+        <span class="badge">Package: com.aistudio.prismtrust.p8x49</span>
+      </div>
+    </header>
+
+    <section>
+      <h2>1. هل النظام مكتمل 100% الآن؟ (الوضع الصريح والحقيقي)</h2>
+      <div class="alert">
+        <strong>الخلاصة الصريحة: لا، المنظومة ليست 100% بعد</strong> عند النظر إليها كمنظومة ثلاثية متكاملة، وذلك لسببين:
+      </div>
+      <ol>
+        <li><strong>على مستوى المنصات الثلاث:</strong> هذه المساحة تحتوي فقط على <strong>تطبيق الموبايل للموظف (Android)</strong>. أما <strong>لوحة تحكم المؤسسة (HR)</strong> و<strong>لوحة مالك النظام (Super Admin)</strong> فهما منصتا ويب منفصلتان غير مبنيتين ككود داخل هذا المجلد (توجد لهما وثائق/خطط بناء فقط).</li>
+        <li><strong>على مستوى تطبيق الأندرويد نفسه (جاهز بنسبة ~90%–95% متصلاً بالإنترنت، مع 4 ملاحظات حالية لم تُعدل بعد):</strong>
+          <ul>
+            <li><strong>تعليق عند انقطاع الإنترنت في <code>MainViewModel.performBiometricCheckIn</code>:</strong> استخدام <code>.set(...).await()</code> و<code>.get().await()</code> مع Firestore ينتظر رد السيرفر، مما قد يوقف الشاشة على حالة التحميل إذا انقطع الإنترنت لحظة البصمة قبل الحفظ المحلي في Room.</li>
+            <li><strong>تجاوز البصمة للأجهزة غير الداعمة:</strong> في <code>EmployeeAppScreen.kt</code>، عند عدم توفر بصمة/قفل شاشة، يمرر التطبيق الحضور مباشرة بدون بصمة.</li>
+            <li><strong>تخزين كلمة المرور كنص صريح:</strong> تُحفظ وتُقارن كلمة مرور الموظف كنص صريح في حقل <code>password</code> في Firestore و<code>SharedPreferences</code>، مع وجود محاولات دخول افتراضية وبديل <code>signInAnonymously()</code>.</li>
+            <li><strong>مراقبة جدول الموظف:</strong> <code>listenToEmployeeProfile</code> يبحث فقط عبر <code>employeeCode</code>، بينما شاشة الدخول تدعم صيغاً متعددة (مثل <code>employeeId</code>).</li>
+          </ul>
+        </li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>2. ماذا يوجد داخل كل منصة من المنصات الثلاث؟</h2>
+      <div class="grid-3">
+        <div class="card">
+          <h4>1) تطبيق الموظف (Android App) — [مبني هنا]</h4>
+          <ul>
+            <li><strong>تسجيل الدخول وWhite-Labeling:</strong> دخول بكود المؤسسة والرقم الوظيفي وكلمة المرور، وتلون فوري بـ اسم وشعار ولون المؤسسة.</li>
+            <li><strong>قفل الجهاز (Device Binding):</strong> ربط الحساب بـ <code>ANDROID_ID</code> + موديل الهاتف.</li>
+            <li><strong>رادار GPS وكشف التزييف:</strong> حساب المسافة بمعادلة Haversine وحظر <code>Mock Location</code> قبل فتح البصمة.</li>
+            <li><strong>البصمة والفترات:</strong> تحقق <code>BiometricPrompt</code>، دعم عدة فترات يومياً، وحساب التأخير تلقائياً.</li>
+            <li><strong>السجل والتصدير:</strong> دمج سجل السحابة مع Room وتصدير CSV.</li>
+            <li><strong>الفروع والطلبات:</strong> التبديل بين الفروع، وتقديم ومتابعة الإجازات/الأعذار.</li>
+            <li><strong>البطاقة والجدول والإشعارات:</strong> جدول 7 أيام، إشعارات أندرويد حية، وتغيير كلمة المرور.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>2) لوحة تحكم المؤسسة (HR Dashboard) — [مشروع ويب]</h4>
+          <ul>
+            <li><strong>دخول خاص بالإدارة:</strong> عزل كامل لبيانات كل مؤسسة حسب <code>orgCode</code>.</li>
+            <li><strong>البث المباشر والإحصائيات:</strong> الحاضرون، المتأخرون، والغائبون لحظياً.</li>
+            <li><strong>إدارة الموظفين:</strong> إضافة/إيقاف موظف، ضبط <code>weeklySchedule</code> والورديات، وزر <strong>فك اقتران الهاتف</strong>.</li>
+            <li><strong>خريطة النطاقات الجغرافية:</strong> رسم دوائر الحرم/المقر الرئيسي وإضافة الفروع في <code>branches</code>.</li>
+            <li><strong>ضبط الدوام:</strong> وقت البدء والانتهاء وفترة السماح بالدقائق.</li>
+            <li><strong>إدارة الإجازات والتعاميم:</strong> قبول/رفض <code>leave_requests</code> مع ملاحظة، وبث <code>announcements</code> و<code>notifications</code>.</li>
+            <li><strong>الأمن والتقارير:</strong> متابعة تنبيهات <code>security_alerts</code> وتصدير Excel/PDF.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>3) لوحة مالك النظام (Master Admin) — [مشروع ويب]</h4>
+          <ul>
+            <li><strong>إدارة المستأجرين (Tenants):</strong> إضافة الجامعات والشركات وتوليد <code>orgCode</code> فريد لكل عميل.</li>
+            <li><strong>تخصيص الهوية الأولية:</strong> تعيين الاسم، النوع، الشعار، واللون الأساسي.</li>
+            <li><strong>الاشتراكات والتراخيص:</strong> ترخيص مدى الحياة (<code>isLifetime</code>) أو سنوي (<code>subscriptionEnd</code>) وتعليق/تفعيل المؤسسة.</li>
+            <li><strong>مفاتيح الصلاحيات (Feature Flags):</strong> تفعيل/تعطيل الإجازات، تعدد الفروع، قفل الجهاز، والتعاميم لكل مؤسسة.</li>
+            <li><strong>مراقبة الـ SaaS:</strong> متابعة الإيرادات (MRR)، عدد المنشآت، وحالة الأمان العامة.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>3. ماذا نتشارك مع المنصتين الأخريين؟ (العقد السحابي في Firestore)</h2>
+      <p>الرابط المشترك الوحيد بين تطبيق الموبايل ولوحتي الويب هو قاعدة بيانات <strong>Firebase Firestore</strong> ومشروع المصادقة <strong>Firebase Auth</strong> داخل المشروع <code>prism-trust</code>. الجداول التالية توضح أسماء المجموعات والحقول الدقيقة التي يعتمدها الكود:</p>
+      <table>
+        <thead>
+          <tr>
+            <th>المجموعة (Collection)</th>
+            <th>الكتابة (Writes)</th>
+            <th>القراءة (Reads)</th>
+            <th>الحقول المشتركة الدقيقة</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>Organizations</code><br/><code>organizations</code></td>
+            <td>المالك (الترخيص/الميزات) + المؤسسة (النطاق/أوقات الدوام)</td>
+            <td>تطبيق الموظف (Listener مزدوج يدمج المجموعتين)</td>
+            <td><code>orgCode</code>, <code>name</code>, <code>orgType</code>, <code>themeColor</code>, <code>logo</code>/<code>logoUrl</code>, <code>isActive</code>, <code>status</code>, <code>isLifetime</code>, <code>subscriptionEnd</code>, <code>subscription</code>, <code>features</code> (<code>allowLeaveRequests</code>, <code>allowMultipleLocations</code>, <code>strictDeviceBinding</code>, <code>allowAnnouncements</code>), <code>geofenceLat</code>, <code>geofenceLng</code>, <code>geofenceRadius</code>, <code>workStartTime</code>, <code>workEndTime</code>, <code>gracePeriodMinutes</code>, <code>branches</code></td>
+          </tr>
+          <tr>
+            <td><code>branches</code></td>
+            <td>لوحة المؤسسة (HR)</td>
+            <td>تطبيق الموظف (<code>branchesListener</code>)</td>
+            <td><code>orgCode</code>, <code>name</code>/<code>branchName</code>, <code>address</code>, <code>latitude</code>/<code>lat</code>, <code>longitude</code>/<code>lng</code>, <code>radiusMeters</code>/<code>radius</code></td>
+          </tr>
+          <tr>
+            <td><code>employees</code><br/><code>Employees</code><br/><code>Organizations/{org}/employees</code></td>
+            <td>لوحة المؤسسة (بيانات/جدول/فك جهاز) + التطبيق (ربط <code>boundDeviceId</code> وتحديث <code>password</code>)</td>
+            <td>تطبيق الموظف + لوحة المؤسسة</td>
+            <td><code>orgCode</code>, <code>employeeCode</code>/<code>employeeId</code>, <code>fullName</code>/<code>name</code>, <code>password</code>, <code>status</code>, <code>isActive</code>, <code>boundDeviceId</code>, <code>deviceId</code>, <code>deviceFingerprint</code>, <code>deviceModel</code>, <code>workSystem</code>, <code>weeklySchedule</code>, <code>shifts</code></td>
+          </tr>
+          <tr>
+            <td><code>attendance_records</code><br/><code>attendance</code><br/><code>attendance_logs</code></td>
+            <td>تطبيق الموظف (يكتب بصيغة موحدة في الثلاث مجموعات)</td>
+            <td>لوحة المؤسسة + تطبيق الموظف</td>
+            <td>المعرف: <code>{orgCode}_{empCode}_{YYYY-MM-DD}</code><br/>الحقول: <code>orgCode</code>, <code>orgName</code>, <code>employeeCode</code>, <code>employeeName</code>, <code>branchName</code>, <code>type</code> (<code>CHECK_IN</code>/<code>CHECK_OUT</code>), <code>date</code>, <code>dateAr</code>, <code>checkInTime</code>, <code>checkOutTime</code>, <code>sessionNumber</code>, <code>shiftName</code>, <code>status</code>, <code>statusAr</code>, <code>distanceMeters</code>, <code>latitude</code>, <code>longitude</code>, <code>isWithinGeofence</code>, <code>isMockLocation</code>, <code>lateMinutes</code>, <code>isLate</code>, <code>deviceId</code>, <code>deviceModel</code>, <code>timestamp</code></td>
+          </tr>
+          <tr>
+            <td><code>leave_requests</code></td>
+            <td>تطبيق الموظف (إنشاء) + المؤسسة (قبول/رفض)</td>
+            <td>تطبيق الموظف + لوحة المؤسسة</td>
+            <td><code>orgCode</code>, <code>employeeCode</code>, <code>employeeName</code>, <code>requestType</code>, <code>reason</code>, <code>date</code>, <code>startDate</code>, <code>endDate</code>, <code>status</code> (<code>pending</code>/<code>approved</code>/<code>rejected</code>), <code>statusAr</code>, <code>adminNote</code></td>
+          </tr>
+          <tr>
+            <td><code>announcements</code> &amp;<br/><code>notifications</code></td>
+            <td>لوحة المؤسسة / المالك</td>
+            <td>تطبيق الموظف (إشعارات وبنر)</td>
+            <td><code>orgCode</code>, <code>target</code> (<code>all</code>/<code>personal</code>), <code>targetEmployeeCode</code>, <code>title</code>, <code>message</code>, <code>sender</code>, <code>isUrgent</code></td>
+          </tr>
+          <tr>
+            <td><code>security_alerts</code></td>
+            <td>تطبيق الموظف (تلقائياً عند الخطر)</td>
+            <td>لوحة المؤسسة + لوحة المالك</td>
+            <td><code>orgCode</code>, <code>employeeCode</code>, <code>employeeName</code>, <code>alertType</code> (<code>MOCK_LOCATION</code> / <code>DEVICE_MISMATCH</code>), <code>severity</code>, <code>status</code>, <code>isResolved</code>, <code>description</code>, <code>latitude</code>, <code>longitude</code>, <code>deviceId</code>, <code>deviceModel</code>, <code>timestamp</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>4. كيف تتم العملية والتواصل بين المنصات الثلاث خطوة بخطوة؟</h2>
+      <div class="flow-step">
+        <b>الخطوة 1 — تأسيس المؤسسة (المالك ➔ Firestore):</b><br/>
+        ينشئ مالك النظام المؤسسة في <code>Organizations</code> بكود فريد (مثلاً <code>SABA-UNIV</code>) ويحدد نوع الترخيص ومفاتيح الميزات <code>features</code>. عند تعليق الاشتراك من لوحة المالك، يتوقف دخول جميع موظفي المؤسسة في تطبيق الأندرويد لحظياً.
+      </div>
+      <div class="flow-step">
+        <b>الخطوة 2 — تهيئة المقرات والموظفين (المؤسسة ➔ Firestore):</b><br/>
+        يدخل مدير الـ HR إلى لوحة مؤسسته، يرسم النطاق الجغرافي والفروع، يضبط ساعات العمل وفترة السماح، ويضيف الموظفين بأرقامهم الوظيفية وجداول ساعاتهم الأسبوعية في <code>employees</code>.
+      </div>
+      <div class="flow-step">
+        <b>الخطوة 3 — الدخول وقفل الهاتف (الموظف ⇄ Firestore):</b><br/>
+        يكتب الموظف الكود فيتغير شكل التطبيق وهويته (White-Labeling). يدخل الرقم الوظيفي وكلمة المرور؛ فيتحقق التطبيق من الاشتراك وحالة الموظف ثم يربط الحساب بمعرّف الهاتف <code>boundDeviceId</code>. إذا حاول شخص آخر الدخول من هاتف مختلف، يُحظر ويصل إنذار <code>DEVICE_MISMATCH</code> فوراً إلى لوحة الـ HR حتى تفك الإدارة الاقتران.
+      </div>
+      <div class="flow-step">
+        <b>الخطوة 4 — التحقق المزدوج والبصمة (الموظف ➔ السحابة ➔ لوحة الـ HR):</b><br/>
+        عند ضغط زر الحضور: يتحقق التطبيق من GPS الحقيقي، يرفض العملية ويرسل بلاغ <code>MOCK_LOCATION</code> إذا كان هناك برنامج تزييف موقع، ويحسب المسافة لأقرب فرع. عند نجاح النطاق تفتح نافذة البصمة <code>BiometricPrompt</code>، ثم يُحسب التأخير ويُكتب السجل في مجموعات الحضور ليظهر في نفس الثانية في لوحة الـ HR.
+      </div>
+      <div class="flow-step">
+        <b>الخطوة 5 — الطلبات والتعاميم والإشعارات الحية (المؤسسة ⇄ الموظف):</b><br/>
+        يرفع الموظف طلب إجازة/عذر في <code>leave_requests</code>، ويعتمده أو يرفضه الـ HR من الويب مع ملاحظة. يستقبل مستمع التطبيق التغيير لحظياً ويطلق إشعار أندرويد رسمي على شاشة هاتف الموظف عبر <code>SystemNotificationHelper</code>، إلى جانب التعاميم والرسائل الشخصية وتنبيهات بداية ونهاية الوردية.
+      </div>
+    </section>
+  </div>
+</body>
+</html>

@@ -1,6 +1,7 @@
 package com.example.viewmodel
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
@@ -265,6 +266,20 @@ data class EmployeeNotificationItem(
     val isUrgent: Boolean = false
 )
 
+data class PunchFeedbackGreeting(
+    val id: Long = System.currentTimeMillis(),
+    val isCheckOut: Boolean,
+    val employeeFullName: String,
+    val orgName: String,
+    val branchName: String,
+    val timeStr: String,
+    val shiftTitle: String,
+    val isLate: Boolean = false,
+    val lateMinutes: Int = 0,
+    val headline: String,
+    val warmMessage: String
+)
+
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     val currentDeviceId: String = Settings.Secure.getString(
         application.contentResolver,
@@ -274,6 +289,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val db = AppDatabase.getDatabase(application)
     private val firestore = FirebaseFirestore.getInstance()
+    private val sharedPrefs = application.getSharedPreferences("prism_trust_prefs", Context.MODE_PRIVATE)
 
     private var orgCapitalListener: ListenerRegistration? = null
     private var orgLowerListener: ListenerRegistration? = null
@@ -338,6 +354,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _verificationMessage = MutableStateFlow("")
     val verificationMessage: StateFlow<String> = _verificationMessage.asStateFlow()
+
+    private val _punchFeedbackGreeting = MutableStateFlow<PunchFeedbackGreeting?>(null)
+    val punchFeedbackGreeting: StateFlow<PunchFeedbackGreeting?> = _punchFeedbackGreeting.asStateFlow()
+
+    fun dismissPunchFeedbackGreeting() {
+        _punchFeedbackGreeting.value = null
+    }
 
     private val _isMockLocationDetected = MutableStateFlow(false)
     val isMockLocationDetected: StateFlow<Boolean> = _isMockLocationDetected.asStateFlow()
@@ -414,8 +437,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     ) { fsNotifs, reqs, shifts, weeklySchedule, (readIds, orgName, empFullName) ->
         val list = mutableListOf<EmployeeNotificationItem>()
-        val actualOrgName = orgName.ifBlank { "جامعة سبأ" }
-        val shortName = getShortEmployeeName(empFullName.ifBlank { "محمد باسم" })
+        val actualOrgName = orgName.ifBlank { joinedOrgCode.value.ifBlank { "مؤسستك" } }
+        val shortName = getShortEmployeeName(empFullName.ifBlank { "زميلنا العزيز" })
         val todayKey = getTodayDayKey()
         val todayIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
@@ -555,8 +578,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // إشعار تجريبي فوري لبدء الدوام الصباحي وفق طلب المستخدم
     fun triggerShiftStartTestNotification() {
-        val currentOrg = joinedOrgName.value.ifBlank { "جامعة سبأ" }
-        val shortName = getShortEmployeeName(loggedInEmployeeName.value.ifBlank { "محمد باسم" })
+        val currentOrg = joinedOrgName.value.ifBlank { joinedOrgCode.value.ifBlank { "مؤسستك" } }
+        val shortName = getShortEmployeeName(loggedInEmployeeName.value.ifBlank { "زميلنا العزيز" })
         val todayKey = getTodayDayKey()
         val schedule = employeeWeeklySchedule.value.find { it.dayKey.equals(todayKey, ignoreCase = true) }
             ?: employeeWeeklySchedule.value.firstOrNull { it.isWorkday }
@@ -574,7 +597,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // إشعار تجريبي فوري لانتهاء فترة العمل والانصراف
     fun triggerShiftEndTestNotification() {
-        val currentOrg = joinedOrgName.value.ifBlank { "جامعة سبأ" }
+        val currentOrg = joinedOrgName.value.ifBlank { joinedOrgCode.value.ifBlank { "مؤسستك" } }
         SystemNotificationHelper.showSystemNotification(
             context = getApplication(),
             notificationId = 10102,
@@ -586,7 +609,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // إشعار تجريبي فوري لاعتماد الإجازة
     fun triggerLeaveApprovalTestNotification() {
-        val currentOrg = joinedOrgName.value.ifBlank { "جامعة سبأ" }
+        val currentOrg = joinedOrgName.value.ifBlank { joinedOrgCode.value.ifBlank { "مؤسستك" } }
         val testId = (System.currentTimeMillis() % 100000).toInt()
         SystemNotificationHelper.showSystemNotification(
             context = getApplication(),
@@ -642,6 +665,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (trimmedCode.isBlank()) return
 
         joinedOrgCode.value = trimmedCode
+        val cachedOrgName = sharedPrefs.getString("orgName", "") ?: ""
+        if (cachedOrgName.isNotBlank() && joinedOrgName.value.isBlank()) {
+            joinedOrgName.value = cachedOrgName
+        }
         if (empName.isNotBlank()) loggedInEmployeeName.value = empName
         if (empCode.isNotBlank()) loggedInEmployeeCode.value = empCode
 
@@ -767,7 +794,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val subMap = docs.firstNotNullOfOrNull { it.get("subscription") as? Map<*, *> }
         val featuresMap = docs.firstNotNullOfOrNull { it.get("features") as? Map<*, *> }
 
-        joinedOrgName.value = readStrFromDocs("name", "orgName", "organizationName") ?: fallbackCode
+        val resolvedOrgName = readStrFromDocs("name", "orgName", "organizationName") ?: fallbackCode
+        joinedOrgName.value = resolvedOrgName
+        if (resolvedOrgName.isNotBlank() && resolvedOrgName != fallbackCode) {
+            sharedPrefs.edit().putString("orgName", resolvedOrgName).apply()
+        }
         activeOrgType.value = readStrFromDocs("orgType", "type", "category") ?: ""
         orgPrimaryColorHex.value = readStrFromDocs("themeColor", "primaryColor", "color")
         orgLogoBase64.value = readStrFromDocs("logo", "logoBase64", "logoUrl")
@@ -1001,68 +1032,92 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
     }
 
+    private fun applyEmployeeProfileSnapshot(doc: DocumentSnapshot) {
+        // 1. تحديث اسم الموظف الرسمي المسجل تلقائياً من السحابة
+        val name = doc.getString("fullName")
+            ?: doc.getString("name")
+            ?: doc.getString("employeeName")
+        if (!name.isNullOrBlank()) {
+            loggedInEmployeeName.value = name.trim()
+            sharedPrefs.edit().putString("empName", name.trim()).apply()
+        }
+
+        // 2. تحديث نظام العمل والساعات (مثل: نظام الساعات 12 س / أسبوعياً)
+        val system = doc.getString("workSystem")
+            ?: doc.getString("workHoursSystem")
+            ?: doc.getString("system")
+        if (!system.isNullOrBlank()) {
+            employeeWorkSystem.value = system
+        }
+
+        // 3. قراءة جدول نصاب الساعات والأيام المعتمدة أسبوعياً
+        val rawSchedule = doc.get("weeklySchedule")
+            ?: doc.get("schedule")
+            ?: doc.get("days")
+            ?: doc.get("workSchedule")
+        val parsedDays = parseWeeklyScheduleFlexible(rawSchedule)
+        if (parsedDays.isNotEmpty()) {
+            employeeWeeklySchedule.value = parsedDays
+        }
+
+        // 4. قراءة الفترات الخاصة بالموظف
+        val rawShifts = (doc.get("shifts") as? List<*>) ?: (doc.get("workShifts") as? List<*>)
+        if (rawShifts != null) {
+            val parsed = rawShifts.mapIndexedNotNull { idx, item ->
+                val map = item as? Map<*, *> ?: return@mapIndexedNotNull null
+                val sName = map["name"]?.toString() ?: map["period"]?.toString() ?: map["title"]?.toString() ?: "الفترة ${idx + 1}"
+                val start = map["startTime"]?.toString() ?: map["start"]?.toString() ?: "08:00 AM"
+                val end = map["endTime"]?.toString() ?: map["end"]?.toString() ?: "12:00 PM"
+                WorkShiftItem(id = (idx + 1).toString(), name = sName, startTime = start, endTime = end)
+            }
+            if (parsed.isNotEmpty()) {
+                employeeShifts.value = parsed
+            }
+        }
+
+        // إذا لم تكن هناك فترات محددة مباشرة، نشتق فترة اليوم من جدول الأيام المعتمدة
+        val todayKey = getTodayDayKey()
+        val todayItem = employeeWeeklySchedule.value.find { it.dayKey.equals(todayKey, ignoreCase = true) }
+        if (todayItem != null && todayItem.isWorkday && employeeShifts.value.isEmpty()) {
+            employeeShifts.value = listOf(
+                WorkShiftItem(
+                    id = "today_auto",
+                    name = todayItem.shiftName,
+                    startTime = todayItem.startTime,
+                    endTime = todayItem.endTime
+                )
+            )
+        }
+    }
+
     private fun listenToEmployeeProfile(empCode: String, orgCode: String) {
         employeeProfileListener?.remove()
+        val savedEmpDocPath = sharedPrefs.getString("empDocPath", null)?.trim()
+        if (!savedEmpDocPath.isNullOrBlank()) {
+            employeeProfileListener = firestore.document(savedEmpDocPath)
+                .addSnapshotListener { doc, _ ->
+                    if (doc != null && doc.exists()) {
+                        applyEmployeeProfileSnapshot(doc)
+                    }
+                }
+            return
+        }
+
+        val cleanOrg = orgCode.uppercase().removePrefix("PT-").removePrefix("PT_").trim()
         employeeProfileListener = firestore.collection("employees")
             .whereEqualTo("employeeCode", empCode)
             .addSnapshotListener { snapshot, _ ->
                 if (snapshot == null || snapshot.isEmpty) return@addSnapshotListener
-                val doc = snapshot.documents.first()
-
-                // 1. تحديث اسم الموظف الرسمي المسجل
-                val name = doc.getString("fullName")
-                    ?: doc.getString("name")
-                    ?: doc.getString("employeeName")
-                if (!name.isNullOrBlank()) {
-                    loggedInEmployeeName.value = name
-                }
-
-                // 2. تحديث نظام العمل والساعات (مثل: نظام الساعات 12 س / أسبوعياً)
-                val system = doc.getString("workSystem")
-                    ?: doc.getString("workHoursSystem")
-                    ?: doc.getString("system")
-                if (!system.isNullOrBlank()) {
-                    employeeWorkSystem.value = system
-                }
-
-                // 3. قراءة جدول نصاب الساعات والأيام المعتمدة أسبوعياً
-                val rawSchedule = doc.get("weeklySchedule")
-                    ?: doc.get("schedule")
-                    ?: doc.get("days")
-                    ?: doc.get("workSchedule")
-                val parsedDays = parseWeeklyScheduleFlexible(rawSchedule)
-                if (parsedDays.isNotEmpty()) {
-                    employeeWeeklySchedule.value = parsedDays
-                }
-
-                // 4. قراءة الفترات الخاصة بالموظف
-                val rawShifts = (doc.get("shifts") as? List<*>) ?: (doc.get("workShifts") as? List<*>)
-                if (rawShifts != null) {
-                    val parsed = rawShifts.mapIndexedNotNull { idx, item ->
-                        val map = item as? Map<*, *> ?: return@mapIndexedNotNull null
-                        val sName = map["name"]?.toString() ?: map["period"]?.toString() ?: map["title"]?.toString() ?: "الفترة ${idx + 1}"
-                        val start = map["startTime"]?.toString() ?: map["start"]?.toString() ?: "08:00 AM"
-                        val end = map["endTime"]?.toString() ?: map["end"]?.toString() ?: "12:00 PM"
-                        WorkShiftItem(id = (idx + 1).toString(), name = sName, startTime = start, endTime = end)
-                    }
-                    if (parsed.isNotEmpty()) {
-                        employeeShifts.value = parsed
-                    }
-                }
-
-                // إذا لم تكن هناك فترات محددة مباشرة، نشتق فترة اليوم من جدول الأيام المعتمدة
-                val todayKey = getTodayDayKey()
-                val todayItem = employeeWeeklySchedule.value.find { it.dayKey.equals(todayKey, ignoreCase = true) }
-                if (todayItem != null && todayItem.isWorkday && employeeShifts.value.isEmpty()) {
-                    employeeShifts.value = listOf(
-                        WorkShiftItem(
-                            id = "today_auto",
-                            name = todayItem.shiftName,
-                            startTime = todayItem.startTime,
-                            endTime = todayItem.endTime
-                        )
-                    )
-                }
+                val matchedDoc = snapshot.documents.firstOrNull { d ->
+                    val dOrg = (d.getString("orgCode")
+                        ?: d.getString("organizationCode")
+                        ?: d.getString("joinCode")
+                        ?: d.getString("orgId")
+                        ?: "").trim().uppercase()
+                    val cleanDOrg = dOrg.removePrefix("PT-").removePrefix("PT_").trim()
+                    dOrg.isEmpty() || dOrg == orgCode.uppercase() || cleanDOrg == cleanOrg
+                } ?: snapshot.documents.first()
+                applyEmployeeProfileSnapshot(matchedDoc)
             }
     }
 
@@ -1251,6 +1306,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _verificationMessage.value = "تم منع فتح البصمة: يرجى تفعيل خدمة الموقع (GPS) ومنح الصلاحية للتطبيق أولاً"
                 delay(4000)
                 _verificationState.value = VerificationState.IDLE
+                _verificationMessage.value = ""
                 return@launch
             }
 
@@ -1283,6 +1339,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 delay(4500)
                 _verificationState.value = VerificationState.IDLE
+                _verificationMessage.value = ""
                 return@launch
             }
 
@@ -1296,6 +1353,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _verificationMessage.value = "تم منع فتح البصمة: أنت خارج النطاق الجغرافي لـ ($activeBranchTitle) بمسافة ${distance}م (النطاق المسموح: ${radius}م)."
                 delay(4500)
                 _verificationState.value = VerificationState.IDLE
+                _verificationMessage.value = ""
                 return@launch
             }
 
@@ -1338,6 +1396,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _verificationMessage.value = "فشل: يرجى تفعيل خدمة الموقع (GPS) ومنح الصلاحية للتطبيق"
                     delay(4000)
                     _verificationState.value = VerificationState.IDLE
+                    _verificationMessage.value = ""
                     return@launch
                 }
 
@@ -1371,6 +1430,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     delay(4500)
                     _verificationState.value = VerificationState.IDLE
+                    _verificationMessage.value = ""
                     return@launch
                 }
             }
@@ -1385,6 +1445,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _verificationMessage.value = "فشل: أنت خارج نطاق ($activeBranchTitle) بمسافة ${distance}م (النطاق المسموح: ${radius}م)."
                 delay(4500)
                 _verificationState.value = VerificationState.IDLE
+                _verificationMessage.value = ""
                 return@launch
             }
 
@@ -1527,6 +1588,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 e.printStackTrace()
             }
 
+            val greeting = buildMotivationalPunchGreeting(
+                isCheckOut = type == "CHECK_OUT",
+                empFullName = currentEmpName,
+                empCode = currentEmpCode,
+                orgName = currentOrgName,
+                orgCode = currentOrgCode,
+                branchName = activeBranchTitle,
+                timeStr = now,
+                shiftTitle = shiftTitle,
+                isLate = isLateCheckIn,
+                lateMinutes = lateDiffMinutes
+            )
+
             if (type == "CHECK_OUT") {
                 val openLocal = db.attendanceDao().getTodayRecord(currentEmpCode, dateStr)
                 if (openLocal != null && openLocal.checkOutTime == "--:--") {
@@ -1538,7 +1612,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 _isCheckedIn.value = false
                 _verificationState.value = VerificationState.SUCCESS
-                _verificationMessage.value = "تم إنهاء دوام ($shiftTitle) بنجاح الساعة $now. يعطيك العافية!"
+                _verificationMessage.value = "${greeting.headline} • ${greeting.warmMessage}"
+                _punchFeedbackGreeting.value = greeting
             } else {
                 val newRecord = AttendanceRecordEntity(
                     employeeId = 1,
@@ -1558,12 +1633,72 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 db.attendanceDao().insertAttendanceRecord(newRecord)
                 _isCheckedIn.value = true
                 _verificationState.value = VerificationState.SUCCESS
-                _verificationMessage.value = "تم تسجيل حضور ($shiftTitle) بنجاح في ($activeBranchTitle) الساعة $now"
+                _verificationMessage.value = "${greeting.headline} • ${greeting.warmMessage}"
+                _punchFeedbackGreeting.value = greeting
             }
 
             delay(3500)
             _verificationState.value = VerificationState.IDLE
+            _verificationMessage.value = ""
         }
+    }
+
+    private fun buildMotivationalPunchGreeting(
+        isCheckOut: Boolean,
+        empFullName: String,
+        empCode: String,
+        orgName: String,
+        orgCode: String,
+        branchName: String,
+        timeStr: String,
+        shiftTitle: String,
+        isLate: Boolean,
+        lateMinutes: Int
+    ): PunchFeedbackGreeting {
+        val displayEmp = empFullName.trim().ifBlank { empCode.ifBlank { "زميلنا العزيز" } }
+        val displayOrg = orgName.trim().ifBlank { orgCode.ifBlank { "مؤسستك" } }
+        val variantIndex = ((System.currentTimeMillis() / 1000L) % 4L).toInt().coerceAtLeast(0)
+
+        val (headline, warmMessage) = if (isCheckOut) {
+            when (variantIndex) {
+                0 -> "يعطيك ألف عافية يا $displayEmp!" to
+                    "شكراً لك على عملك الجاد وجهودك المخلصة اليوم في $displayOrg. نتمنى لك نهاية يوم سعيدة وراحة هنيئة."
+                1 -> "شكراً لعطائك اليوم يا $displayEmp!" to
+                    "تم توثيق انصرافك بأمان من $branchName. تقديرنا لعملك المتفاني في $displayOrg، استمتع بوقتك وبقيتك السعيدة!"
+                2 -> "نهاية يوم سعيدة يا $displayEmp!" to
+                    "أنجزت يومك بكل كفاءة وإخلاص لدى $displayOrg. شكراً لك على تعبك وجهدك، وعودة آمنة ومريحة إلى منزلك."
+                else -> "أحسنت العمل اليوم يا $displayEmp!" to
+                    "شكراً لالتزامك وتفانيك في $displayOrg. نتمنى لك مساءً هادئاً مليئاً بالراحة والسرور، نلقاك على خير!"
+            }
+        } else if (isLate) {
+            "أهلاً بوصولك يا $displayEmp!" to
+                "تم تسجيل حضورك بأمان لدى $displayOrg في $branchName. نتمنى لك يوماً هادئاً، ميسّراً، ومليئاً بالإنجاز والتوفيق."
+        } else {
+            when (variantIndex) {
+                0 -> "أهلاً بك يا $displayEmp!" to
+                    "شكراً لالتزامك وحضورك في الموعد لدى $displayOrg. نتمنى لك يوماً مريحاً وموفقاً ومليئاً بالنجاح."
+                1 -> "بداية موفقة يا $displayEmp!" to
+                    "يسعدنا تواجدك اليوم في $displayOrg ($branchName). حضورك يصنع فرقاً جميلاً، بالتوفيق في مهامك اليوم!"
+                2 -> "يوم سعيد ومثمر يا $displayEmp!" to
+                    "تم تسجيل حضورك بنجاح في $displayOrg. شكراً لانضباطك المستمر، ونسأل الله لك التوفيق والراحة في عملك."
+                else -> "مرحباً يا $displayEmp!" to
+                    "وجودك في الموعد يعكس تميزك والتزامك في $displayOrg. نتمنى لك ساعات عمل يسيرة ومليئة بالعطاء والسعادة."
+            }
+        }
+
+        return PunchFeedbackGreeting(
+            id = System.currentTimeMillis(),
+            isCheckOut = isCheckOut,
+            employeeFullName = displayEmp,
+            orgName = displayOrg,
+            branchName = branchName,
+            timeStr = timeStr,
+            shiftTitle = shiftTitle,
+            isLate = isLate,
+            lateMinutes = lateMinutes,
+            headline = headline,
+            warmMessage = warmMessage
+        )
     }
 
     private fun calculateLateMinutes(workStartTime: String, gracePeriodMinutes: Int): Int {
