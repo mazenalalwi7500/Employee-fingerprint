@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
@@ -32,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -48,7 +50,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.model.AttendanceRecordEntity
 import com.example.ui.components.GlassmorphicCard
 import com.example.ui.components.OrgLogoAvatar
-import com.example.ui.components.RealInteractiveGeofenceMap
 import com.example.ui.components.StatMetricCard
 import com.example.ui.components.StatusBadge
 import com.example.ui.theme.*
@@ -77,11 +78,11 @@ private fun parseDynamicOrgColor(hex: String?, orgName: String, orgType: String)
         } catch (_: Exception) {
         }
     }
-    return when {
-        orgType.contains("جامعة") || orgName.contains("جامعة") || orgName.contains("سبأ") -> AmberWarning
-        orgName.contains("أرامكو") -> EmeraldGreen
-        else -> NeonCyan
-    }
+    return NeonCyan
+}
+
+private fun contrastContentColor(background: Color): Color {
+    return if (background.luminance() > 0.45f) Color(0xFF030914) else Color.White
 }
 
 @Composable
@@ -109,7 +110,6 @@ fun EmployeeAppScreen(
     val loggedInEmpCode by viewModel.loggedInEmployeeCode.collectAsState()
     val orgPrimaryColorHex by viewModel.orgPrimaryColorHex.collectAsState()
     val orgLogoBase64 by viewModel.orgLogoBase64.collectAsState()
-    val orgSubscriptionEnd by viewModel.orgSubscriptionEnd.collectAsState()
     val orgAnnouncement by viewModel.orgAnnouncement.collectAsState()
     val workScheduleText by viewModel.workScheduleText.collectAsState()
     val orgWorkEndTime by viewModel.orgWorkEndTime.collectAsState()
@@ -159,9 +159,7 @@ fun EmployeeAppScreen(
             workSystem = employeeWorkSystem,
             orgName = joinedOrgName.ifBlank { joinedOrgCode.ifBlank { "مؤسستك" } },
             brandColor = brandColor,
-            onDismiss = { showWeeklyScheduleDialog = false },
-            onTriggerShiftStart = { viewModel.triggerShiftStartTestNotification() },
-            onTriggerShiftEnd = { viewModel.triggerShiftEndTestNotification() }
+            onDismiss = { showWeeklyScheduleDialog = false }
         )
     }
 
@@ -176,9 +174,8 @@ fun EmployeeAppScreen(
             onDismiss = { showNotificationCenter = false },
             onMarkAsRead = { viewModel.markNotificationAsRead(it) },
             onMarkAllAsRead = { viewModel.markAllNotificationsAsRead() },
-            onTriggerShiftStartNotification = { viewModel.triggerShiftStartTestNotification() },
-            onTriggerShiftEndNotification = { viewModel.triggerShiftEndTestNotification() },
-            onTriggerLeaveApprovalNotification = { viewModel.triggerLeaveApprovalTestNotification() }
+            onDeleteNotification = { viewModel.deleteNotification(it) },
+            onDeleteAllNotifications = { viewModel.deleteAllNotifications() }
         )
     }
 
@@ -261,155 +258,245 @@ fun EmployeeAppScreen(
         permissionLauncher.launch(permissions.toTypedArray())
     }
 
-    Scaffold(
-        containerColor = DarkBg,
-        bottomBar = {
-            NavigationBar(
-                containerColor = DarkSurface,
-                tonalElevation = 8.dp
-            ) {
-                NavigationBarItem(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    icon = { Icon(Icons.Default.Fingerprint, contentDescription = "البصمة والرادار") },
-                    label = { Text("البصمة", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Color.Black,
-                        selectedTextColor = brandColor,
-                        indicatorColor = brandColor,
-                        unselectedIconColor = TextSecondary,
-                        unselectedTextColor = TextSecondary
-                    ),
-                    modifier = Modifier.testTag("nav_tab_punch")
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    icon = { Icon(Icons.Default.History, contentDescription = "سجل الدوام") },
-                    label = { Text("سجل الدوام", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Color.Black,
-                        selectedTextColor = brandColor,
-                        indicatorColor = brandColor,
-                        unselectedIconColor = TextSecondary,
-                        unselectedTextColor = TextSecondary
-                    ),
-                    modifier = Modifier.testTag("nav_tab_history")
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    icon = { Icon(Icons.AutoMirrored.Filled.Assignment, contentDescription = "الفروع والطلبات") },
-                    label = { Text("الفروع والطلبات", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Color.Black,
-                        selectedTextColor = brandColor,
-                        indicatorColor = brandColor,
-                        unselectedIconColor = TextSecondary,
-                        unselectedTextColor = TextSecondary
-                    ),
-                    modifier = Modifier.testTag("nav_tab_requests")
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 3,
-                    onClick = { selectedTab = 3 },
-                    icon = { Icon(Icons.Default.Badge, contentDescription = "بطاقتي الرقمية") },
-                    label = { Text("بطاقتي", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Color.Black,
-                        selectedTextColor = brandColor,
-                        indicatorColor = brandColor,
-                        unselectedIconColor = TextSecondary,
-                        unselectedTextColor = TextSecondary
-                    ),
-                    modifier = Modifier.testTag("nav_tab_profile")
-                )
-            }
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = modifier
-                .fillMaxSize()
-                .background(DarkBg)
-                .padding(innerPadding)
-        ) {
-            // White-Label Organization Top Header (always visible across tabs)
-            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                WhiteLabelTopHeader(
-                    empName = loggedInEmpName.ifBlank { "الموظف المعتمد" },
-                    empCode = loggedInEmpCode,
-                    orgName = joinedOrgName.ifBlank { joinedOrgCode },
-                    orgCode = joinedOrgCode,
-                    branchName = joinedBranchName,
-                    orgType = activeOrgType,
-                    orgLogoBase64 = orgLogoBase64,
-                    brandColor = brandColor,
-                    unreadNotificationsCount = unreadNotificationsCount,
-                    onOpenNotifications = { showNotificationCenter = true },
-                    onSignOut = { showLogoutConfirmDialog = true }
-                )
+    val brandOnColor = contrastContentColor(brandColor)
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .background(DarkBg)
+    ) {
+        val isCompactScreen = maxWidth < 600.dp
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            if (!isCompactScreen) {
+                NavigationRail(
+                    containerColor = DarkSurface,
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                ) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    NavigationRailItem(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        icon = { Icon(Icons.Default.Fingerprint, contentDescription = "البصمة والرادار") },
+                        label = { Text("البصمة", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) },
+                        colors = NavigationRailItemDefaults.colors(
+                            selectedIconColor = brandOnColor,
+                            selectedTextColor = brandColor,
+                            indicatorColor = brandColor,
+                            unselectedIconColor = TextSecondary,
+                            unselectedTextColor = TextSecondary
+                        ),
+                        modifier = Modifier.testTag("nav_tab_punch")
+                    )
+                    NavigationRailItem(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        icon = { Icon(Icons.Default.History, contentDescription = "سجل الدوام") },
+                        label = { Text("سجل الدوام", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) },
+                        colors = NavigationRailItemDefaults.colors(
+                            selectedIconColor = brandOnColor,
+                            selectedTextColor = brandColor,
+                            indicatorColor = brandColor,
+                            unselectedIconColor = TextSecondary,
+                            unselectedTextColor = TextSecondary
+                        ),
+                        modifier = Modifier.testTag("nav_tab_history")
+                    )
+                    NavigationRailItem(
+                        selected = selectedTab == 2,
+                        onClick = { selectedTab = 2 },
+                        icon = { Icon(Icons.AutoMirrored.Filled.Assignment, contentDescription = "الفروع والطلبات") },
+                        label = { Text("الطلبات", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) },
+                        colors = NavigationRailItemDefaults.colors(
+                            selectedIconColor = brandOnColor,
+                            selectedTextColor = brandColor,
+                            indicatorColor = brandColor,
+                            unselectedIconColor = TextSecondary,
+                            unselectedTextColor = TextSecondary
+                        ),
+                        modifier = Modifier.testTag("nav_tab_requests")
+                    )
+                    NavigationRailItem(
+                        selected = selectedTab == 3,
+                        onClick = { selectedTab = 3 },
+                        icon = { Icon(Icons.Default.Badge, contentDescription = "بطاقتي الرقمية") },
+                        label = { Text("بطاقتي", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) },
+                        colors = NavigationRailItemDefaults.colors(
+                            selectedIconColor = brandOnColor,
+                            selectedTextColor = brandColor,
+                            indicatorColor = brandColor,
+                            unselectedIconColor = TextSecondary,
+                            unselectedTextColor = TextSecondary
+                        ),
+                        modifier = Modifier.testTag("nav_tab_profile")
+                    )
+                }
             }
 
-            // Tab Content
-            when (selectedTab) {
-                0 -> HomePunchTabContent(
-                    viewModel = viewModel,
-                    context = context,
-                    records = records,
-                    isCheckedIn = isCheckedIn,
-                    verificationState = verificationState,
-                    verificationMsg = verificationMsg,
-                    isMockDetected = isMockDetected,
-                    distanceMeters = distanceMeters,
-                    geofenceRadius = geofenceRadius,
-                    orgAnnouncement = if (allowAnnouncements) orgAnnouncement else "",
-                    orgBranches = orgBranches,
-                    selectedBranchId = selectedBranchId,
-                    brandColor = brandColor,
-                    workEndTime = orgWorkEndTime,
-                    completedSessions = completedSessions,
-                    employeeShifts = employeeShifts,
-                    weeklySchedule = employeeWeeklySchedule,
-                    workSystem = employeeWorkSystem,
-                    onOpenSchedule = { showWeeklyScheduleDialog = true },
-                    notifications = notifications,
-                    onOpenNotifications = { showNotificationCenter = true },
-                    orgName = joinedOrgName.ifBlank { joinedOrgCode },
-                    orgCode = joinedOrgCode,
-                    onViewAllHistory = { selectedTab = 1 }
-                )
-                1 -> AttendanceHistoryTabContent(
-                    records = records,
-                    brandColor = brandColor,
-                    onExportCsv = { viewModel.exportDataToCsv(records) }
-                )
-                2 -> BranchesAndRequestsTabContent(
-                    viewModel = viewModel,
-                    orgBranches = orgBranches,
-                    selectedBranchId = selectedBranchId,
-                    currentBranchName = joinedBranchName,
-                    currentDistanceMeters = distanceMeters,
-                    currentRadiusMeters = geofenceRadius,
-                    requests = employeeRequests,
-                    submissionMessage = requestSubMsg,
-                    allowLeaveRequests = allowLeaveRequests,
-                    brandColor = brandColor
-                )
-                3 -> DigitalBadgeProfileTabContent(
-                    empName = loggedInEmpName.ifBlank { "الموظف المعتمد" },
-                    empCode = loggedInEmpCode,
-                    orgName = joinedOrgName.ifBlank { joinedOrgCode },
-                    orgCode = joinedOrgCode,
-                    orgType = activeOrgType,
-                    orgLogoBase64 = orgLogoBase64,
-                    subscriptionEnd = orgSubscriptionEnd,
-                    branchName = joinedBranchName,
-                    workSchedule = workScheduleText,
-                    deviceModel = viewModel.currentDeviceModel,
-                    brandColor = brandColor,
-                    authViewModel = authViewModel,
-                    onSignOut = { showLogoutConfirmDialog = true }
-                )
+            Scaffold(
+                containerColor = DarkBg,
+                bottomBar = {
+                    if (isCompactScreen) {
+                        NavigationBar(
+                            containerColor = DarkSurface,
+                            tonalElevation = 8.dp
+                        ) {
+                            NavigationBarItem(
+                                selected = selectedTab == 0,
+                                onClick = { selectedTab = 0 },
+                                icon = { Icon(Icons.Default.Fingerprint, contentDescription = "البصمة والرادار") },
+                                label = { Text("البصمة", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = brandOnColor,
+                                    selectedTextColor = brandColor,
+                                    indicatorColor = brandColor,
+                                    unselectedIconColor = TextSecondary,
+                                    unselectedTextColor = TextSecondary
+                                ),
+                                modifier = Modifier.testTag("nav_tab_punch")
+                            )
+                            NavigationBarItem(
+                                selected = selectedTab == 1,
+                                onClick = { selectedTab = 1 },
+                                icon = { Icon(Icons.Default.History, contentDescription = "سجل الدوام") },
+                                label = { Text("سجل الدوام", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = brandOnColor,
+                                    selectedTextColor = brandColor,
+                                    indicatorColor = brandColor,
+                                    unselectedIconColor = TextSecondary,
+                                    unselectedTextColor = TextSecondary
+                                ),
+                                modifier = Modifier.testTag("nav_tab_history")
+                            )
+                            NavigationBarItem(
+                                selected = selectedTab == 2,
+                                onClick = { selectedTab = 2 },
+                                icon = { Icon(Icons.AutoMirrored.Filled.Assignment, contentDescription = "الفروع والطلبات") },
+                                label = { Text("الطلبات", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = brandOnColor,
+                                    selectedTextColor = brandColor,
+                                    indicatorColor = brandColor,
+                                    unselectedIconColor = TextSecondary,
+                                    unselectedTextColor = TextSecondary
+                                ),
+                                modifier = Modifier.testTag("nav_tab_requests")
+                            )
+                            NavigationBarItem(
+                                selected = selectedTab == 3,
+                                onClick = { selectedTab = 3 },
+                                icon = { Icon(Icons.Default.Badge, contentDescription = "بطاقتي الرقمية") },
+                                label = { Text("بطاقتي", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = brandOnColor,
+                                    selectedTextColor = brandColor,
+                                    indicatorColor = brandColor,
+                                    unselectedIconColor = TextSecondary,
+                                    unselectedTextColor = TextSecondary
+                                ),
+                                modifier = Modifier.testTag("nav_tab_profile")
+                            )
+                        }
+                    }
+                }
+            ) { innerPadding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(DarkBg)
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .widthIn(max = 680.dp)
+                    ) {
+                        // White-Label Organization Top Header (always visible across tabs)
+                        Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                            WhiteLabelTopHeader(
+                                empName = loggedInEmpName.ifBlank { "الموظف المعتمد" },
+                                empCode = loggedInEmpCode,
+                                orgName = joinedOrgName.ifBlank { joinedOrgCode },
+                                orgCode = joinedOrgCode,
+                                branchName = joinedBranchName,
+                                orgType = activeOrgType,
+                                orgLogoBase64 = orgLogoBase64,
+                                brandColor = brandColor,
+                                unreadNotificationsCount = unreadNotificationsCount,
+                                onOpenNotifications = { showNotificationCenter = true },
+                                onSignOut = { showLogoutConfirmDialog = true }
+                            )
+                        }
+
+                        // Tab Content
+                        when (selectedTab) {
+                            0 -> HomePunchTabContent(
+                                viewModel = viewModel,
+                                context = context,
+                                records = records,
+                                isCheckedIn = isCheckedIn,
+                                verificationState = verificationState,
+                                verificationMsg = verificationMsg,
+                                isMockDetected = isMockDetected,
+                                distanceMeters = distanceMeters,
+                                geofenceRadius = geofenceRadius,
+                                orgAnnouncement = if (allowAnnouncements) orgAnnouncement else "",
+                                orgBranches = orgBranches,
+                                selectedBranchId = selectedBranchId,
+                                brandColor = brandColor,
+                                workEndTime = orgWorkEndTime,
+                                completedSessions = completedSessions,
+                                employeeShifts = employeeShifts,
+                                weeklySchedule = employeeWeeklySchedule,
+                                workSystem = employeeWorkSystem,
+                                onOpenSchedule = { showWeeklyScheduleDialog = true },
+                                notifications = notifications,
+                                onOpenNotifications = { showNotificationCenter = true },
+                                orgName = joinedOrgName.ifBlank { joinedOrgCode },
+                                orgCode = joinedOrgCode,
+                                onViewAllHistory = { selectedTab = 1 }
+                            )
+                            1 -> AttendanceHistoryTabContent(
+                                records = records,
+                                brandColor = brandColor,
+                                onExportCsv = { viewModel.exportDataToCsv(records) }
+                            )
+                            2 -> BranchesAndRequestsTabContent(
+                                viewModel = viewModel,
+                                orgBranches = orgBranches,
+                                selectedBranchId = selectedBranchId,
+                                currentBranchName = joinedBranchName,
+                                currentDistanceMeters = distanceMeters,
+                                currentRadiusMeters = geofenceRadius,
+                                requests = employeeRequests,
+                                submissionMessage = requestSubMsg,
+                                allowLeaveRequests = allowLeaveRequests,
+                                brandColor = brandColor
+                            )
+                            3 -> DigitalBadgeProfileTabContent(
+                                empName = loggedInEmpName.ifBlank { "الموظف المعتمد" },
+                                empCode = loggedInEmpCode,
+                                orgName = joinedOrgName.ifBlank { joinedOrgCode },
+                                orgCode = joinedOrgCode,
+                                orgType = activeOrgType,
+                                orgLogoBase64 = orgLogoBase64,
+                                branchName = joinedBranchName,
+                                workSchedule = workScheduleText,
+                                deviceModel = viewModel.currentDeviceModel,
+                                brandColor = brandColor,
+                                isCheckedIn = isCheckedIn,
+                                records = records,
+                                authViewModel = authViewModel,
+                                onSignOut = { showLogoutConfirmDialog = true }
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -444,7 +531,7 @@ private fun WhiteLabelTopHeader(
                 modifier = Modifier.weight(1f)
             ) {
                 val fallbackIcon = when {
-                    orgType.contains("جامعة") || orgName.contains("جامعة") || orgCode.equals("UNI", ignoreCase = true) -> Icons.Default.School
+                    orgType.contains("جامعة") || orgName.contains("جامعة") -> Icons.Default.School
                     orgType.contains("صحي") || orgName.contains("مستشفى") || orgName.contains("عياد") -> Icons.Default.LocalHospital
                     else -> Icons.Default.Business
                 }
@@ -458,17 +545,21 @@ private fun WhiteLabelTopHeader(
                     orgCode = orgCode
                 )
 
-                Column {
+                Column(modifier = Modifier.padding(end = 6.dp)) {
                     Text(
                         text = empName,
                         color = TextPrimary,
                         fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "الرقم الوظيفي: $empCode",
                         color = TextMuted,
-                        fontSize = 11.sp
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -483,7 +574,9 @@ private fun WhiteLabelTopHeader(
                             text = if (branchName.isNotBlank()) "$orgName • $branchName" else "$orgName • ${orgType.ifBlank { "مؤسسة معتمدة" }}",
                             color = TextSecondary,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -491,12 +584,12 @@ private fun WhiteLabelTopHeader(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 IconButton(
                     onClick = onOpenNotifications,
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(48.dp)
                         .testTag("notifications_bell_button")
                 ) {
                     BadgedBox(
@@ -529,9 +622,10 @@ private fun WhiteLabelTopHeader(
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = brandColor),
                     border = androidx.compose.foundation.BorderStroke(1.dp, brandColor.copy(alpha = 0.5f)),
                     shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     modifier = Modifier
-                        .heightIn(min = 38.dp)
+                        .minimumInteractiveComponentSize()
+                        .heightIn(min = 42.dp)
                         .testTag("logout_button")
                 ) {
                     Icon(
@@ -540,7 +634,7 @@ private fun WhiteLabelTopHeader(
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = "خروج", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(text = "خروج", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
             }
         }
@@ -562,7 +656,7 @@ private fun HomePunchTabContent(
     orgBranches: List<CloudBranchLocation>,
     selectedBranchId: String?,
     brandColor: Color,
-    workEndTime: String = "4:30 م",
+    workEndTime: String = "",
     completedSessions: Int = 0,
     employeeShifts: List<WorkShiftItem> = emptyList(),
     weeklySchedule: List<DayWorkSchedule> = emptyList(),
@@ -574,7 +668,8 @@ private fun HomePunchTabContent(
     orgCode: String = "",
     onViewAllHistory: () -> Unit
 ) {
-    val isInsideGeofence = distanceMeters <= geofenceRadius
+    val hasDistance = distanceMeters >= 0 && geofenceRadius > 0
+    val isInsideGeofence = hasDistance && distanceMeters <= geofenceRadius
 
     LazyColumn(
         modifier = Modifier
@@ -726,7 +821,7 @@ private fun HomePunchTabContent(
                                 onClick = { viewModel.selectBranchLocation(branch) },
                                 label = {
                                     Text(
-                                        text = "${branch.name} (${branch.radiusMeters}م)",
+                                        text = branch.name,
                                         fontSize = 11.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                     )
@@ -765,27 +860,58 @@ private fun HomePunchTabContent(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Icon(
-                                imageVector = Icons.Default.GpsFixed,
+                                imageVector = if (isInsideGeofence) Icons.Default.VerifiedUser else Icons.Default.LocationOn,
                                 contentDescription = null,
-                                tint = if (isInsideGeofence) EmeraldGreen else AmberWarning,
+                                tint = if (!hasDistance) AmberWarning else if (isInsideGeofence) EmeraldGreen else CrimsonError,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "المسافة: ${distanceMeters}م / المسموح: ${geofenceRadius}م",
-                                color = TextSecondary,
+                                text = when {
+                                    !hasDistance -> "جاري التحقق من موقعك الحالي..."
+                                    isInsideGeofence -> "موقعك مطابق لمقر العمل"
+                                    else -> "لست في الموقع الصحيح من مقر العمل"
+                                },
+                                color = if (!hasDistance || isInsideGeofence) TextSecondary else CrimsonError,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
 
-                        StatusBadge(
-                            text = if (isCheckedIn) "دوامك نشط الآن" else (if (isInsideGeofence) "أنت في موقع العمل" else "خارج موقع العمل"),
-                            color = if (isCheckedIn || isInsideGeofence) EmeraldGreen else AmberWarning,
-                            containerColor = if (isCheckedIn || isInsideGeofence) EmeraldGreenContainer else CrimsonErrorContainer
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            IconButton(
+                                onClick = { viewModel.fetchRealLocation() },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("refresh_location_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = "تحديث الموقع",
+                                    tint = brandColor,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+
+                            StatusBadge(
+                                text = when {
+                                    isCheckedIn -> "دوامك نشط الآن"
+                                    !hasDistance -> "بانتظار الموقع"
+                                    isInsideGeofence -> "أنت في موقع العمل"
+                                    else -> "خارج مقر العمل"
+                                },
+                                color = if (isCheckedIn || isInsideGeofence) EmeraldGreen else AmberWarning,
+                                containerColor = if (isCheckedIn || isInsideGeofence) EmeraldGreenContainer else CrimsonErrorContainer
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(22.dp))
@@ -823,8 +949,11 @@ private fun HomePunchTabContent(
                                 .clip(CircleShape)
                                 .background(
                                     Brush.radialGradient(
-                                        colors = if (isCheckedIn) listOf(EmeraldGreen, Color(0xFF043322))
-                                        else listOf(brandColor, DarkSurfaceVariant)
+                                        colors = if (isCheckedIn) listOf(Color(0xFF059669), Color(0xFF043322))
+                                        else listOf(
+                                            androidx.compose.ui.graphics.lerp(brandColor, DarkSurfaceVariant, 0.35f),
+                                            DarkSurfaceVariant
+                                        )
                                     )
                                 )
                                 .border(
@@ -1000,10 +1129,17 @@ private fun HomePunchTabContent(
         item {
             val formattedEnd = if (workEndTime.isNotBlank()) {
                 val clean = workEndTime.trim()
-                if (clean.contains("م") || clean.contains("ص")) clean else "$clean م"
-            } else "4:30 م"
+                if (clean.contains("م") || clean.contains("ص")) clean else formatDisplayTimeAr(clean)
+            } else ""
 
             val todayDay = weeklySchedule.find { it.dayKey.equals(getTodayDayKey(), ignoreCase = true) }
+            val totalWeeklyHours = weeklySchedule.filter { it.isWorkday }.sumOf { it.hoursCount }
+            val scheduleHeader = when {
+                isCheckedIn -> "دوامك نشط الآن"
+                workSystem.isNotBlank() -> workSystem
+                totalWeeklyHours > 0 -> "نظام الساعات ($totalWeeklyHours س / أسبوعياً)"
+                else -> "مواعيد وجدول العمل المعتمد"
+            }
 
             Surface(
                 color = DarkCardBg,
@@ -1040,7 +1176,7 @@ private fun HomePunchTabContent(
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
-                                    text = if (isCheckedIn) "دوامك نشط الآن" else (workSystem.ifBlank { "نظام الساعات ( 12 س / أسبوعياً )" }),
+                                    text = scheduleHeader,
                                     color = TextPrimary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
@@ -1053,14 +1189,17 @@ private fun HomePunchTabContent(
                                 )
                             }
                             Text(
-                                text = if (todayDay != null && todayDay.isWorkday) {
-                                    "اليوم ${todayDay.dayNameAr}: ${formatDisplayTimeAr(todayDay.startTime)} - ${formatDisplayTimeAr(todayDay.endTime)} (${todayDay.hoursCount} س) • عرض الجدول"
-                                } else if (todayDay != null) {
-                                    "اليوم ${todayDay.dayNameAr}: عطلة رسمية (يوم راحة) • عرض الجدول"
-                                } else if (employeeShifts.isNotEmpty()) {
-                                    employeeShifts.joinToString(" • ") { "${it.name}: ${it.startTime}-${it.endTime}" }
-                                } else {
-                                    "نهاية دوامك في تمام $formattedEnd"
+                                text = when {
+                                    todayDay != null && todayDay.isWorkday ->
+                                        "اليوم ${todayDay.dayNameAr}: ${formatDisplayTimeAr(todayDay.startTime)} - ${formatDisplayTimeAr(todayDay.endTime)} (${todayDay.hoursCount} س) • عرض الجدول"
+                                    todayDay != null ->
+                                        "اليوم ${todayDay.dayNameAr}: عطلة رسمية (يوم راحة) • عرض الجدول"
+                                    employeeShifts.isNotEmpty() ->
+                                        employeeShifts.joinToString(" • ") { "${it.name}: ${it.startTime}-${it.endTime}" }
+                                    formattedEnd.isNotBlank() ->
+                                        "نهاية دوامك في تمام $formattedEnd"
+                                    else ->
+                                        "بانتظار تحديد جدول الدوام من الإدارة"
                                 },
                                 color = TextSecondary,
                                 fontSize = 11.sp
@@ -1069,7 +1208,7 @@ private fun HomePunchTabContent(
                     }
 
                     StatusBadge(
-                        text = if (isCheckedIn) "دوامك نشط الآن" else if (todayDay != null && !todayDay.isWorkday) "عطلة اليوم" else "جدول أسبوعي",
+                        text = if (isCheckedIn) "دوامك نشط الآن" else if (todayDay != null && !todayDay.isWorkday) "عطلة اليوم" else "جدول الدوام",
                         color = if (todayDay != null && !todayDay.isWorkday) AmberWarning else EmeraldGreen,
                         containerColor = if (todayDay != null && !todayDay.isWorkday) AmberWarning.copy(alpha = 0.15f) else EmeraldGreenContainer
                     )
@@ -1077,12 +1216,7 @@ private fun HomePunchTabContent(
             }
         }
 
-        // 4. Live Interactive Geofence Map
-        item {
-            RealInteractiveGeofenceMap(viewModel = viewModel)
-        }
-
-        // 5. Recent Attendance Preview Header
+        // 4. Recent Attendance Preview Header
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1146,6 +1280,12 @@ private fun AttendanceHistoryTabContent(
     brandColor: Color,
     onExportCsv: () -> Unit
 ) {
+    val compliantRecordsCount = remember(records) {
+        records.count { !it.geofenceStatus.contains("انتهاك") && !it.geofenceStatus.contains("خارج") }
+    }
+    val compliancePercentage = if (records.isEmpty()) "--" else "${(compliantRecordsCount * 100) / records.size}%"
+    val complianceSubtitle = if (records.isEmpty()) "لا توجد عمليات بعد" else "$compliantRecordsCount من ${records.size} في مقر العمل"
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -1168,8 +1308,8 @@ private fun AttendanceHistoryTabContent(
                 StatMetricCard(
                     modifier = Modifier.weight(1f),
                     title = "الالتزام الجغرافي",
-                    value = "100%",
-                    subtitle = "بصمة + GPS موثق",
+                    value = compliancePercentage,
+                    subtitle = complianceSubtitle,
                     icon = Icons.Default.VerifiedUser,
                     accentColor = EmeraldGreen
                 )
@@ -1257,6 +1397,7 @@ private fun BranchesAndRequestsTabContent(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
+            .imePadding()
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = PaddingValues(bottom = 24.dp)
@@ -1298,13 +1439,21 @@ private fun BranchesAndRequestsTabContent(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column {
-                                    Text(currentBranchName, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                    Text("النطاق المسموح: $currentRadiusMeters متر", color = TextSecondary, fontSize = 11.sp)
+                                    Text(currentBranchName.ifBlank { "بانتظار تحديد المقر من الإدارة" }, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        text = if (currentRadiusMeters > 0) "موقع عمل معتمد لتسجيل الحضور" else "لم يتم تفعيل الموقع بعد",
+                                        color = TextSecondary,
+                                        fontSize = 11.sp
+                                    )
                                 }
                                 StatusBadge(
-                                    text = "المسافة: ${currentDistanceMeters}م",
-                                    color = if (currentDistanceMeters <= currentRadiusMeters) EmeraldGreen else AmberWarning,
-                                    containerColor = if (currentDistanceMeters <= currentRadiusMeters) EmeraldGreenContainer else CrimsonErrorContainer
+                                    text = when {
+                                        currentDistanceMeters < 0 || currentRadiusMeters <= 0 -> "بانتظار الموقع"
+                                        currentDistanceMeters <= currentRadiusMeters -> "داخل مقر العمل"
+                                        else -> "خارج مقر العمل"
+                                    },
+                                    color = if (currentDistanceMeters in 0..currentRadiusMeters && currentRadiusMeters > 0) EmeraldGreen else AmberWarning,
+                                    containerColor = if (currentDistanceMeters in 0..currentRadiusMeters && currentRadiusMeters > 0) EmeraldGreenContainer else CrimsonErrorContainer
                                 )
                             }
                         }
@@ -1343,7 +1492,7 @@ private fun BranchesAndRequestsTabContent(
                                                 fontWeight = FontWeight.Bold
                                             )
                                             Text(
-                                                text = "قطر الدائرة المسموح: ${branch.radiusMeters} متر",
+                                                text = "موقع عمل معتمد لتسجيل الحضور",
                                                 color = TextSecondary,
                                                 fontSize = 11.sp
                                             )
@@ -1391,7 +1540,9 @@ private fun BranchesAndRequestsTabContent(
                         }
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         requestTypes.forEach { type ->
@@ -1399,7 +1550,7 @@ private fun BranchesAndRequestsTabContent(
                             FilterChip(
                                 selected = selected,
                                 onClick = { selectedRequestType = type },
-                                label = { Text(type, fontSize = 11.sp) },
+                                label = { Text(type, fontSize = 11.sp, maxLines = 1, softWrap = false) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = brandColor.copy(alpha = 0.2f),
                                     selectedLabelColor = brandColor
@@ -1441,7 +1592,7 @@ private fun BranchesAndRequestsTabContent(
                             },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = brandColor,
-                                contentColor = Color.Black
+                                contentColor = contrastContentColor(brandColor)
                             ),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier
@@ -1499,6 +1650,23 @@ private fun BranchesAndRequestsTabContent(
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(req.reason, color = TextPrimary, fontSize = 12.sp)
+                        if (req.adminNote.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Surface(
+                                color = DarkCardBg,
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, DarkSurfaceBorder),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "رد الإدارة: ${req.adminNote}",
+                                    color = TextSecondary,
+                                    fontSize = 11.sp,
+                                    lineHeight = 16.sp,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(req.date, color = TextMuted, fontSize = 10.sp)
                     }
@@ -1516,11 +1684,12 @@ private fun DigitalBadgeProfileTabContent(
     orgCode: String,
     orgType: String,
     orgLogoBase64: String?,
-    subscriptionEnd: String,
     branchName: String,
     workSchedule: String,
     deviceModel: String,
     brandColor: Color,
+    isCheckedIn: Boolean,
+    records: List<AttendanceRecordEntity>,
     authViewModel: AuthViewModel,
     onSignOut: () -> Unit
 ) {
@@ -1531,6 +1700,16 @@ private fun DigitalBadgeProfileTabContent(
     var passFeedbackMsg by remember { mutableStateOf<String?>(null) }
     var passSuccessMsg by remember { mutableStateOf<String?>(null) }
     var isSavingPass by remember { mutableStateOf(false) }
+
+    val todayDateStr = remember {
+        java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ENGLISH).format(java.util.Date())
+    }
+    val hasTodayCompleted = remember(records, todayDateStr) {
+        records.any { it.date.startsWith(todayDateStr) && it.checkOutTime != "--:--" && it.checkOutTime.isNotBlank() }
+    }
+    val hasTodayCheckIn = remember(records, todayDateStr) {
+        records.any { it.date.startsWith(todayDateStr) }
+    }
 
     if (showChangePassDialog) {
         AlertDialog(
@@ -1562,7 +1741,10 @@ private fun DigitalBadgeProfileTabContent(
             },
             text = {
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .imePadding(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
@@ -1669,7 +1851,7 @@ private fun DigitalBadgeProfileTabContent(
                     enabled = !isSavingPass,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = brandColor,
-                        contentColor = Color.Black
+                        contentColor = contrastContentColor(brandColor)
                     ),
                     shape = RoundedCornerShape(8.dp)
                 ) {
@@ -1746,10 +1928,16 @@ private fun DigitalBadgeProfileTabContent(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
+                    val (badgeText, badgeColor, badgeContainer) = when {
+                        isCheckedIn -> Triple("دوامك نشط الآن", EmeraldGreen, EmeraldGreenContainer)
+                        hasTodayCompleted -> Triple("سجلّك مكتمل اليوم", EmeraldGreen, EmeraldGreenContainer)
+                        hasTodayCheckIn -> Triple("تم تسجيل حضور اليوم", brandColor, brandColor.copy(alpha = 0.16f))
+                        else -> Triple("في انتظار تسجيل الحضور", AmberWarning, Color(0xFF451A03))
+                    }
                     StatusBadge(
-                        text = "سجلّك مكتمل اليوم",
-                        color = EmeraldGreen,
-                        containerColor = EmeraldGreenContainer
+                        text = badgeText,
+                        color = badgeColor,
+                        containerColor = badgeContainer
                     )
 
                     Spacer(modifier = Modifier.height(18.dp))
@@ -1758,14 +1946,8 @@ private fun DigitalBadgeProfileTabContent(
 
                     ProfileInfoRow(label = "الرقم الوظيفي", value = empCode, icon = Icons.Default.Badge)
                     ProfileInfoRow(label = "رمز المؤسسة", value = orgCode, icon = Icons.Default.Domain)
-                    if (orgType.isNotBlank()) {
-                        ProfileInfoRow(label = "قطاع المؤسسة", value = orgType, icon = Icons.Default.Category)
-                    }
-                    if (subscriptionEnd.isNotBlank()) {
-                        ProfileInfoRow(label = "صلاحية اشتراك المؤسسة", value = subscriptionEnd, icon = Icons.Default.Verified)
-                    }
-                    ProfileInfoRow(label = "موقع العمل المعتمد", value = branchName, icon = Icons.Default.Place)
-                    ProfileInfoRow(label = "مواعيد الدوام", value = workSchedule, icon = Icons.Default.Schedule)
+                    ProfileInfoRow(label = "موقع العمل المعتمد", value = branchName.ifBlank { "يُحدّد من الإدارة" }, icon = Icons.Default.Place)
+                    ProfileInfoRow(label = "مواعيد الدوام", value = workSchedule.ifBlank { "حسب جدول الإدارة" }, icon = Icons.Default.Schedule)
                     ProfileInfoRow(label = "جهازك المعتمد", value = deviceModel, icon = Icons.Default.PhoneAndroid)
                     ProfileInfoRow(label = "طريقة التحقق المعتمدة", value = "بصمة الجهاز + الموقع (GPS)", icon = Icons.Default.Fingerprint)
                 }
@@ -1809,8 +1991,10 @@ private fun DigitalBadgeProfileTabContent(
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = brandColor),
                             border = androidx.compose.foundation.BorderStroke(1.dp, brandColor.copy(alpha = 0.5f)),
                             shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            modifier = Modifier.height(34.dp)
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .heightIn(min = 38.dp)
                         ) {
                             Icon(Icons.Default.LockReset, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(4.dp))
@@ -1971,8 +2155,18 @@ fun AttendanceRecordCard(record: AttendanceRecordEntity) {
                         modifier = Modifier.size(12.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
+                    val cleanGeofenceStatus = remember(record.geofenceStatus) {
+                        val stripped = record.geofenceStatus
+                            .replace(Regex("""\s*\(\s*\d+\s*(م|m)\s*\)"""), "")
+                            .trim()
+                        when {
+                            stripped.isBlank() || stripped == "داخل النطاق" -> "داخل مقر العمل"
+                            stripped == "خارج النطاق" -> "خارج مقر العمل"
+                            else -> stripped
+                        }
+                    }
                     Text(
-                        text = "${record.branchName} (${record.geofenceStatus})",
+                        text = "${record.branchName} • $cleanGeofenceStatus",
                         color = TextSecondary,
                         fontSize = 11.sp
                     )
@@ -1994,12 +2188,13 @@ fun WeeklyScheduleDialog(
     workSystem: String,
     orgName: String,
     brandColor: Color,
-    onDismiss: () -> Unit,
-    onTriggerShiftStart: () -> Unit,
-    onTriggerShiftEnd: () -> Unit
+    onDismiss: () -> Unit
 ) {
     val totalApprovedHours = remember(schedule) {
         schedule.filter { it.isWorkday }.sumOf { it.hoursCount }
+    }
+    val activeDaysCount = remember(schedule) {
+        schedule.count { it.isWorkday }
     }
     val todayKey = remember { getTodayDayKey() }
 
@@ -2010,6 +2205,7 @@ fun WeeklyScheduleDialog(
         Card(
             modifier = Modifier
                 .fillMaxWidth(0.96f)
+                .widthIn(max = 600.dp)
                 .fillMaxHeight(0.88f)
                 .border(1.dp, brandColor.copy(alpha = 0.4f), RoundedCornerShape(20.dp)),
             colors = CardDefaults.cardColors(containerColor = DarkSurface),
@@ -2056,16 +2252,18 @@ fun WeeklyScheduleDialog(
                             fontSize = 11.sp
                         )
                     }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                         Icon(imageVector = Icons.Default.Close, contentDescription = "إغلاق", tint = TextSecondary)
                     }
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Badges Row (System & Template)
+                // Badges Row (Dynamic Work System & Active Days Summary)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Surface(
@@ -2087,7 +2285,7 @@ fun WeeklyScheduleDialog(
                         border = BorderStroke(1.dp, brandColor.copy(alpha = 0.3f))
                     ) {
                         Text(
-                            text = "جدول أكاديمي نموذجي (سبت - إثنين - أربعاء)",
+                            text = "$activeDaysCount أيام عمل معتمدة • $totalApprovedHours ساعة أسبوعياً",
                             color = brandColor,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
@@ -2121,13 +2319,39 @@ fun WeeklyScheduleDialog(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 // Days List
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    items(schedule) { day ->
+                if (schedule.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.DateRange,
+                                contentDescription = null,
+                                tint = TextMuted,
+                                modifier = Modifier.size(40.dp)
+                            )
+                            Text(
+                                text = "لم يتم تعيين جدول دوام أسبوعي من الإدارة بعد",
+                                color = TextSecondary,
+                                fontSize = 13.sp,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(schedule) { day ->
                         val isToday = day.dayKey.equals(todayKey, ignoreCase = true)
                         Surface(
                             shape = RoundedCornerShape(10.dp),
@@ -2161,7 +2385,7 @@ fun WeeklyScheduleDialog(
                                             ) {
                                                 Text(
                                                     text = "اليوم",
-                                                    color = Color.Black,
+                                                    color = contrastContentColor(brandColor),
                                                     fontSize = 8.sp,
                                                     fontWeight = FontWeight.ExtraBold,
                                                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
@@ -2256,58 +2480,6 @@ fun WeeklyScheduleDialog(
                         }
                     }
                 }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Quick Action & Notification Test in Status Bar
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = brandColor.copy(alpha = 0.08f),
-                    border = BorderStroke(1.dp, brandColor.copy(alpha = 0.25f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = "🔔 تجربة إشعارات الهاتف التلقائية لمواعيدك المعتمدة:",
-                            color = TextPrimary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = onTriggerShiftStart,
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = brandColor),
-                                border = BorderStroke(1.dp, brandColor.copy(alpha = 0.6f)),
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(32.dp),
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
-                            ) {
-                                Text("إشعار بدء الدوام (08:00 ص)", fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            }
-                            OutlinedButton(
-                                onClick = onTriggerShiftEnd,
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = brandColor),
-                                border = BorderStroke(1.dp, brandColor.copy(alpha = 0.6f)),
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(32.dp),
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
-                            ) {
-                                Text("إشعار انتهاء الدوام (12:00 م)", fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -2325,11 +2497,43 @@ fun NotificationCenterDialog(
     onDismiss: () -> Unit,
     onMarkAsRead: (String) -> Unit,
     onMarkAllAsRead: () -> Unit,
-    onTriggerShiftStartNotification: () -> Unit = {},
-    onTriggerShiftEndNotification: () -> Unit = {},
-    onTriggerLeaveApprovalNotification: () -> Unit = {}
+    onDeleteNotification: (String) -> Unit,
+    onDeleteAllNotifications: () -> Unit
 ) {
     var selectedFilter by remember { mutableStateOf("ALL") }
+    var showConfirmDeleteAll by remember { mutableStateOf(false) }
+    val brandOnColor = contrastContentColor(brandColor)
+
+    if (showConfirmDeleteAll) {
+        AlertDialog(
+            onDismissRequest = { showConfirmDeleteAll = false },
+            title = { Text("حذف جميع الإشعارات؟", color = TextPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "سيتم إخفاء جميع الرسائل والإشعارات الحالية من صندوق الوارد الخاص بك.",
+                    color = TextSecondary,
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showConfirmDeleteAll = false
+                        onDeleteAllNotifications()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = CrimsonError, contentColor = Color.White)
+                ) {
+                    Text("حذف الكل", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmDeleteAll = false }) {
+                    Text("إلغاء", color = TextSecondary)
+                }
+            },
+            containerColor = DarkSurface
+        )
+    }
 
     val filteredList = remember(notifications, selectedFilter) {
         when (selectedFilter) {
@@ -2347,6 +2551,7 @@ fun NotificationCenterDialog(
         Card(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
+                .widthIn(max = 600.dp)
                 .fillMaxHeight(0.85f)
                 .border(1.dp, brandColor.copy(alpha = 0.4f), RoundedCornerShape(20.dp)),
             colors = CardDefaults.cardColors(containerColor = DarkSurface),
@@ -2395,7 +2600,7 @@ fun NotificationCenterDialog(
 
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
@@ -2421,7 +2626,7 @@ fun NotificationCenterDialog(
                         label = { Text("الكل (${notifications.size})", fontSize = 11.sp) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = brandColor,
-                            selectedLabelColor = Color.Black
+                            selectedLabelColor = brandOnColor
                         )
                     )
                     FilterChip(
@@ -2430,7 +2635,7 @@ fun NotificationCenterDialog(
                         label = { Text("رسائل خاصة 👤 (${notifications.count { it.type == "personal" }})", fontSize = 11.sp) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = brandColor,
-                            selectedLabelColor = Color.Black
+                            selectedLabelColor = brandOnColor
                         )
                     )
                     FilterChip(
@@ -2439,7 +2644,7 @@ fun NotificationCenterDialog(
                         label = { Text("طلباتي 📋 (${notifications.count { it.type == "leave_update" }})", fontSize = 11.sp) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = brandColor,
-                            selectedLabelColor = Color.Black
+                            selectedLabelColor = brandOnColor
                         )
                     )
                     FilterChip(
@@ -2448,115 +2653,60 @@ fun NotificationCenterDialog(
                         label = { Text("تعاميم 📢 (${notifications.count { it.type == "announcement" || it.type == "shift_reminder" }})", fontSize = 11.sp) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = brandColor,
-                            selectedLabelColor = Color.Black
+                            selectedLabelColor = brandOnColor
                         )
                     )
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                if (unreadCount > 0) {
+                if (notifications.isNotEmpty()) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "لديك $unreadCount إشعار غير مقروء",
+                            text = if (unreadCount > 0) "لديك $unreadCount إشعار غير مقروء" else "إجمالي الرسائل: ${notifications.size}",
                             color = TextSecondary,
                             fontSize = 11.sp
                         )
-                        TextButton(
-                            onClick = onMarkAllAsRead,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.DoneAll,
-                                contentDescription = null,
-                                tint = brandColor,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("تحديد الكل كمقروء", color = brandColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            if (unreadCount > 0) {
+                                TextButton(
+                                    onClick = onMarkAllAsRead,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.DoneAll,
+                                        contentDescription = null,
+                                        tint = brandColor,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("تحديد كمقروء", color = brandColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            TextButton(
+                                onClick = { showConfirmDeleteAll = true },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                modifier = Modifier.testTag("delete_all_notifications_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteSweep,
+                                    contentDescription = null,
+                                    tint = CrimsonError,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("حذف الكل", color = CrimsonError, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                     HorizontalDivider(color = DarkSurfaceBorder.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 6.dp))
-                }
-
-                // System Status Bar Quick Notification Banner / Action
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = brandColor.copy(alpha = 0.08f),
-                    border = BorderStroke(1.dp, brandColor.copy(alpha = 0.25f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 8.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.NotificationsActive,
-                                contentDescription = null,
-                                tint = brandColor,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "تجربة إشعارات الهاتف الحية (Status Bar):",
-                                color = TextPrimary,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = onTriggerShiftStartNotification,
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = brandColor),
-                                border = BorderStroke(1.dp, brandColor.copy(alpha = 0.6f)),
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(30.dp)
-                            ) {
-                                Text("بدء الدوام (08:00 ص)", fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            }
-                            OutlinedButton(
-                                onClick = onTriggerShiftEndNotification,
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = brandColor),
-                                border = BorderStroke(1.dp, brandColor.copy(alpha = 0.6f)),
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(30.dp)
-                            ) {
-                                Text("الانصراف (12:00 م)", fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            }
-                            OutlinedButton(
-                                onClick = onTriggerLeaveApprovalNotification,
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = brandColor),
-                                border = BorderStroke(1.dp, brandColor.copy(alpha = 0.6f)),
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(30.dp)
-                            ) {
-                                Text("اعتماد إجازة", fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
                 }
 
                 // Notification Items List
@@ -2673,33 +2823,53 @@ fun NotificationCenterDialog(
                                         Text(
                                             text = "المرسل: ${item.sender}",
                                             color = TextMuted,
-                                            fontSize = 10.sp
+                                            fontSize = 10.sp,
+                                            modifier = Modifier.weight(1f)
                                         )
 
-                                        if (!item.isRead) {
-                                            TextButton(
-                                                onClick = { onMarkAsRead(item.id) },
-                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            if (!item.isRead) {
+                                                TextButton(
+                                                    onClick = { onMarkAsRead(item.id) },
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Check,
+                                                        contentDescription = null,
+                                                        tint = brandColor,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text("تحديد كمقروء", color = brandColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                }
+                                            } else {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.DoneAll,
+                                                        contentDescription = null,
+                                                        tint = TextMuted,
+                                                        modifier = Modifier.size(13.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text("تمت القراءة", color = TextMuted, fontSize = 10.sp)
+                                                }
+                                            }
+
+                                            IconButton(
+                                                onClick = { onDeleteNotification(item.id) },
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .testTag("delete_notification_${item.id}")
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.Default.Check,
-                                                    contentDescription = null,
-                                                    tint = brandColor,
-                                                    modifier = Modifier.size(14.dp)
+                                                    imageVector = Icons.Default.DeleteOutline,
+                                                    contentDescription = "حذف الرسالة",
+                                                    tint = CrimsonError.copy(alpha = 0.85f),
+                                                    modifier = Modifier.size(18.dp)
                                                 )
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                                Text("تحديد كمقروء", color = brandColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                            }
-                                        } else {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Icon(
-                                                    imageVector = Icons.Default.DoneAll,
-                                                    contentDescription = null,
-                                                    tint = TextMuted,
-                                                    modifier = Modifier.size(13.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                                Text("تمت القراءة", color = TextMuted, fontSize = 10.sp)
                                             }
                                         }
                                     }
@@ -2931,7 +3101,7 @@ private fun PunchGreetingDialog(
                         .testTag("dismiss_punch_greeting_button"),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = accentColor,
-                        contentColor = Color.Black
+                        contentColor = contrastContentColor(accentColor)
                     ),
                     shape = RoundedCornerShape(14.dp)
                 ) {

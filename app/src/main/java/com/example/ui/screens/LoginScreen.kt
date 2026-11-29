@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -39,6 +40,10 @@ private fun parseHexColor(hex: String?, fallback: Color): Color {
     }
 }
 
+private fun contrastContentColor(background: Color): Color {
+    return if (background.luminance() > 0.45f) Color(0xFF030914) else Color.White
+}
+
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun LoginScreen(
@@ -55,43 +60,37 @@ fun LoginScreen(
     val previewPrimaryColor by authViewModel.previewPrimaryColor.collectAsState()
     val previewOrgLogo by authViewModel.previewOrgLogo.collectAsState()
 
-    val isSaba = orgCode.trim().contains("SABA", ignoreCase = true)
-    val isAramco = orgCode.trim().equals("PT-8X49", ignoreCase = true)
-
     val orgName = when {
         !previewOrgName.isNullOrBlank() -> previewOrgName!!
-        isSaba -> "جامعة سبأ"
-        isAramco -> "أرامكو"
         orgCode.isNotBlank() -> "مؤسسة (${orgCode.trim().uppercase()})"
         else -> "الرجاء إدخال رمز المؤسسة"
     }
 
-    val headerColor = parseHexColor(
-        previewPrimaryColor,
-        when {
-            isSaba -> AmberWarning
-            isAramco -> EmeraldGreen
-            else -> NeonCyan
-        }
-    )
+    val headerColor = parseHexColor(previewPrimaryColor, NeonCyan)
 
     val orgIcon = when {
-        orgName.contains("جامعة") || isSaba -> Icons.Default.School
+        orgName.contains("جامعة") -> Icons.Default.School
         orgName.contains("مستشفى") || orgName.contains("عياد") || orgName.contains("طبي") || orgName.contains("صحي") -> Icons.Default.LocalHospital
-        isAramco -> Icons.Default.WaterDrop
+        orgName.contains("نفط") || orgName.contains("غاز") || orgName.contains("طاقة") -> Icons.Default.WaterDrop
         else -> Icons.Default.Business
     }
+
+    val buttonContentColor = contrastContentColor(headerColor)
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(DarkBg)
+            .systemBarsPadding()
+            .imePadding(),
+        contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp)
-                .verticalScroll(rememberScrollState()),
+                .widthIn(max = 560.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -200,10 +199,20 @@ fun LoginScreen(
             OutlinedTextField(
                 value = password,
                 onValueChange = { authViewModel.onPasswordChange(it) },
-                label = { Text("أنشئ كلمة مرور خاصة بك") },
+                label = { Text("كلمة المرور") },
+                supportingText = {
+                    Text(
+                        text = "لأول تسجيل دخول: أدخل كلمة مرور جديدة لحفظها لحسابك",
+                        color = TextMuted,
+                        fontSize = 11.sp
+                    )
+                },
                 leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = headerColor) },
                 trailingIcon = {
-                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                    IconButton(
+                        onClick = { passwordVisible = !passwordVisible },
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    ) {
                         Icon(
                             imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
                             contentDescription = if (passwordVisible) "إخفاء كلمة المرور" else "إظهار كلمة المرور",
@@ -262,7 +271,7 @@ fun LoginScreen(
                 enabled = authState !is AuthUiState.Loading,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = headerColor,
-                    contentColor = Color.Black
+                    contentColor = buttonContentColor
                 ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
@@ -271,7 +280,7 @@ fun LoginScreen(
                     .testTag("login_submit_button")
             ) {
                 if (authState is AuthUiState.Loading) {
-                    CircularProgressIndicator(color = Color.Black, modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
+                    CircularProgressIndicator(color = buttonContentColor, modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
                 } else {
                     Icon(Icons.Default.Login, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))

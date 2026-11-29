@@ -1,8 +1,11 @@
 package com.example.ui.components
 
 import android.annotation.SuppressLint
+import android.view.MotionEvent
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.animation.core.*
@@ -58,10 +61,14 @@ fun RealInteractiveGeofenceMap(
     val distanceMeters by viewModel.simulatedDistanceMeters.collectAsState()
     val branchName by viewModel.joinedBranchName.collectAsState()
 
-    val isInside = distanceMeters <= geofenceRadius
+    val hasBranchLocation = (branchLat != 0.0 || branchLng != 0.0) && geofenceRadius > 0
+    val hasDeviceLocation = (deviceLat != 0.0 || deviceLng != 0.0) && distanceMeters >= 0
+    val isInside = hasBranchLocation && hasDeviceLocation && distanceMeters <= geofenceRadius
     var selectedMapMode by remember { mutableStateOf(GeofenceMapMode.HYBRID) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var isPageLoaded by remember { mutableStateOf(false) }
+    var mapLoadFailed by remember { mutableStateOf(false) }
+    var mapRetryNonce by remember { mutableIntStateOf(0) }
 
     // Radar Sweep Animation (used when RADAR mode is active)
     val infiniteTransition = rememberInfiniteTransition(label = "radar")
@@ -134,13 +141,13 @@ fun RealInteractiveGeofenceMap(
                 Spacer(modifier = Modifier.width(8.dp))
                 Column {
                     Text(
-                        text = branchName.ifBlank { "المقر الرئيسي المعتمد" },
+                        text = branchName.ifBlank { "مقر العمل المعتمد" },
                         color = TextPrimary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "النطاق المسموح من الإدارة: $geofenceRadius متر",
+                        text = if (geofenceRadius > 0) "نطاق مقر العمل المعتمد" else "بانتظار تحديد موقع المقر من الإدارة",
                         color = TextSecondary,
                         fontSize = 11.sp
                     )
@@ -148,9 +155,22 @@ fun RealInteractiveGeofenceMap(
             }
 
             StatusBadge(
-                text = if (isInside) "داخل النطاق (${distanceMeters}م)" else "خارج النطاق (${distanceMeters}م)",
-                color = if (isInside) EmeraldGreen else CrimsonError,
-                containerColor = if (isInside) EmeraldGreenContainer else CrimsonErrorContainer
+                text = when {
+                    !hasBranchLocation -> "بانتظار موقع المقر"
+                    !hasDeviceLocation -> "بانتظار إشارة GPS"
+                    isInside -> "داخل مقر العمل"
+                    else -> "خارج مقر العمل"
+                },
+                color = when {
+                    !hasBranchLocation || !hasDeviceLocation -> AmberWarning
+                    isInside -> EmeraldGreen
+                    else -> CrimsonError
+                },
+                containerColor = when {
+                    !hasBranchLocation || !hasDeviceLocation -> Color(0xFF451A03)
+                    isInside -> EmeraldGreenContainer
+                    else -> CrimsonErrorContainer
+                }
             )
         }
 
@@ -168,6 +188,8 @@ fun RealInteractiveGeofenceMap(
                 val isSelected = selectedMapMode == mode
                 Box(
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .heightIn(min = 38.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(if (isSelected) NeonCyan.copy(alpha = 0.18f) else DarkBg)
                         .border(
@@ -175,8 +197,16 @@ fun RealInteractiveGeofenceMap(
                             if (isSelected) NeonCyan else DarkSurfaceBorder,
                             RoundedCornerShape(8.dp)
                         )
-                        .clickable { selectedMapMode = mode }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .clickable {
+                            selectedMapMode = mode
+                            if (mode != GeofenceMapMode.RADAR && mapLoadFailed) {
+                                mapLoadFailed = false
+                                isPageLoaded = false
+                                mapRetryNonce++
+                            }
+                        }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = mode.label,
@@ -190,7 +220,7 @@ fun RealInteractiveGeofenceMap(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Map Viewport (Real Satellite/Hybrid/Street Map OR Smart Radar)
+        // Map Viewport (Real Satellite/Hybrid/Street Map OR Smart Radar / Offline Fallback)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -199,8 +229,30 @@ fun RealInteractiveGeofenceMap(
                 .background(Color(0xFF070F1B))
                 .border(1.dp, DarkSurfaceBorder, RoundedCornerShape(12.dp))
         ) {
-            if (selectedMapMode != GeofenceMapMode.RADAR) {
-                val initialHtml = remember {
+            if (!hasBranchLocation) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.LocationSearching,
+                        contentDescription = null,
+                        tint = NeonCyan,
+                        modifier = Modifier.size(34.dp)
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "بانتظار مزامنة موقع مقر العمل من لوحة الإدارة",
+                        color = TextPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            } else if (selectedMapMode != GeofenceMapMode.RADAR && !mapLoadFailed) {
+                val initialHtml = remember(mapRetryNonce) {
                     buildRealLeafletMapHtml(
                         initBranchLat = branchLat,
                         initBranchLng = branchLng,
@@ -214,43 +266,78 @@ fun RealInteractiveGeofenceMap(
                     )
                 }
 
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { ctx ->
-                        WebView(ctx).apply {
-                            layoutParams = ViewGroup.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.MATCH_PARENT
-                            )
-                            setBackgroundColor(android.graphics.Color.parseColor("#070F1B"))
-                            settings.javaScriptEnabled = true
-                            settings.domStorageEnabled = true
-                            settings.loadsImagesAutomatically = true
-                            webChromeClient = WebChromeClient()
-                            webViewClient = object : WebViewClient() {
-                                override fun onPageFinished(view: WebView?, url: String?) {
-                                    super.onPageFinished(view, url)
-                                    isPageLoaded = true
-                                    val js = "if(window.updatePrismMap){window.updatePrismMap($branchLat,$branchLng,$deviceLat,$deviceLng,$geofenceRadius,$isInside,'${selectedMapMode.id}','$safeTitle',$distanceMeters);}"
-                                    view?.evaluateJavascript(js, null)
+                key(mapRetryNonce) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { ctx ->
+                            WebView(ctx).apply {
+                                layoutParams = ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT
+                                )
+                                setBackgroundColor(android.graphics.Color.parseColor("#070F1B"))
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                settings.loadsImagesAutomatically = true
+                                // Allow map panning/zooming inside LazyColumn without vertical scroll hijacking
+                                setOnTouchListener { v, event ->
+                                    when (event.actionMasked) {
+                                        MotionEvent.ACTION_DOWN,
+                                        MotionEvent.ACTION_MOVE -> {
+                                            v.parent?.requestDisallowInterceptTouchEvent(true)
+                                        }
+                                        MotionEvent.ACTION_UP,
+                                        MotionEvent.ACTION_CANCEL -> {
+                                            v.parent?.requestDisallowInterceptTouchEvent(false)
+                                        }
+                                    }
+                                    false
                                 }
+                                webChromeClient = WebChromeClient()
+                                webViewClient = object : WebViewClient() {
+                                    override fun onReceivedError(
+                                        view: WebView?,
+                                        request: WebResourceRequest?,
+                                        error: WebResourceError?
+                                    ) {
+                                        super.onReceivedError(view, request, error)
+                                        val reqUrl = request?.url?.toString().orEmpty()
+                                        if (request?.isForMainFrame == true || reqUrl.contains("leaflet")) {
+                                            mapLoadFailed = true
+                                        }
+                                    }
+
+                                    override fun onPageFinished(view: WebView?, url: String?) {
+                                        super.onPageFinished(view, url)
+                                        view?.evaluateJavascript("typeof L !== 'undefined'") { result ->
+                                            if (result == "true") {
+                                                isPageLoaded = true
+                                                mapLoadFailed = false
+                                                val js = "if(window.updatePrismMap){window.updatePrismMap($branchLat,$branchLng,$deviceLat,$deviceLng,$geofenceRadius,$isInside,'${selectedMapMode.id}','$safeTitle',$distanceMeters);}"
+                                                view.evaluateJavascript(js, null)
+                                            } else {
+                                                mapLoadFailed = true
+                                            }
+                                        }
+                                    }
+                                }
+                                loadDataWithBaseURL(
+                                    "https://unpkg.com/",
+                                    initialHtml,
+                                    "text/html",
+                                    "UTF-8",
+                                    null
+                                )
+                                webViewRef = this
                             }
-                            loadDataWithBaseURL(
-                                "https://unpkg.com/",
-                                initialHtml,
-                                "text/html",
-                                "UTF-8",
-                                null
-                            )
-                            webViewRef = this
+                        },
+                        update = { view ->
+                            webViewRef = view
                         }
-                    },
-                    update = { view ->
-                        webViewRef = view
-                    }
-                )
+                    )
+                }
             } else {
-                // Tactical Smart Radar Canvas
+                // Tactical Smart Radar Canvas (also acts as automatic offline fallback when map tiles/Leaflet fail)
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
@@ -335,29 +422,47 @@ fun RealInteractiveGeofenceMap(
                         strokeWidth = 2f
                     )
 
-                    // 5. Compute User Device Screen Position relative to Branch Center
-                    val dLat = deviceLat - branchLat
-                    val dLng = deviceLng - branchLng
-                    val devMetersY = dLat * 111000.0
-                    val devMetersX = dLng * (111000.0 * cos(Math.toRadians(branchLat)))
+                    // 5-8. Device Pin & Connecting Line (only when real GPS fix is available)
+                    if (hasDeviceLocation) {
+                        val dLat = deviceLat - branchLat
+                        val dLng = deviceLng - branchLng
+                        val devMetersY = dLat * 111000.0
+                        val devMetersX = dLng * (111000.0 * cos(Math.toRadians(branchLat)))
 
-                    val rawPxX = centerX + (devMetersX * pixelsPerMeter).toFloat()
-                    val rawPxY = centerY - (devMetersY * pixelsPerMeter).toFloat()
+                        val rawPxX = centerX + (devMetersX * pixelsPerMeter).toFloat()
+                        val rawPxY = centerY - (devMetersY * pixelsPerMeter).toFloat()
 
-                    val paddingPx = 22.dp.toPx()
-                    val devPxX = rawPxX.coerceIn(paddingPx, canvasW - paddingPx)
-                    val devPxY = rawPxY.coerceIn(paddingPx, canvasH - paddingPx)
+                        val paddingPx = 22.dp.toPx()
+                        val devPxX = rawPxX.coerceIn(paddingPx, canvasW - paddingPx)
+                        val devPxY = rawPxY.coerceIn(paddingPx, canvasH - paddingPx)
 
-                    val devOffset = Offset(devPxX, devPxY)
+                        val devOffset = Offset(devPxX, devPxY)
 
-                    // 6. Connecting Dashed Line between Branch and Device
-                    drawLine(
-                        color = if (isInside) EmeraldGreen else CrimsonError,
-                        start = Offset(centerX, centerY),
-                        end = devOffset,
-                        strokeWidth = 2f,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
-                    )
+                        drawLine(
+                            color = if (isInside) EmeraldGreen else CrimsonError,
+                            start = Offset(centerX, centerY),
+                            end = devOffset,
+                            strokeWidth = 2f,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+                        )
+
+                        val devColor = if (isInside) EmeraldGreen else CrimsonError
+                        drawCircle(
+                            color = devColor.copy(alpha = 0.35f),
+                            radius = 22f * pulseScale,
+                            center = devOffset
+                        )
+                        drawCircle(
+                            color = devColor,
+                            radius = 9f,
+                            center = devOffset
+                        )
+                        drawCircle(
+                            color = Color.White,
+                            radius = 3.5f,
+                            center = devOffset
+                        )
+                    }
 
                     // 7. Branch Pin (Center)
                     drawCircle(
@@ -375,24 +480,6 @@ fun RealInteractiveGeofenceMap(
                         radius = 4f,
                         center = Offset(centerX, centerY)
                     )
-
-                    // 8. Device Position Pin
-                    val devColor = if (isInside) EmeraldGreen else CrimsonError
-                    drawCircle(
-                        color = devColor.copy(alpha = 0.35f),
-                        radius = 22f * pulseScale,
-                        center = devOffset
-                    )
-                    drawCircle(
-                        color = devColor,
-                        radius = 9f,
-                        center = devOffset
-                    )
-                    drawCircle(
-                        color = Color.White,
-                        radius = 3.5f,
-                        center = devOffset
-                    )
                 }
             }
 
@@ -409,9 +496,45 @@ fun RealInteractiveGeofenceMap(
                     Box(modifier = Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(NeonCyan))
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "المقر: ${branchLat.toString().take(7)}° N, ${branchLng.toString().take(7)}° E",
+                        text = if (hasBranchLocation) {
+                            branchName.ifBlank { "مقر العمل المعتمد" }
+                        } else {
+                            "بانتظار تحديد موقع المقر"
+                        },
                         color = TextSecondary,
-                        fontSize = 9.sp
+                        fontSize = 10.sp
+                    )
+                }
+            }
+
+            if (mapLoadFailed && selectedMapMode != GeofenceMapMode.RADAR) {
+                Row(
+                    modifier = Modifier
+                        .padding(8.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(DarkBg.copy(alpha = 0.92f))
+                        .border(1.dp, AmberWarning.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                        .clickable {
+                            mapLoadFailed = false
+                            isPageLoaded = false
+                            mapRetryNonce++
+                        }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .align(Alignment.BottomStart),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.WifiOff,
+                        contentDescription = null,
+                        tint = AmberWarning,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = "وضع الرادار التلقائي • إعادة تحميل الخريطة",
+                        color = AmberWarning,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
@@ -419,25 +542,27 @@ fun RealInteractiveGeofenceMap(
             // Refresh GPS Button Overlay
             Box(
                 modifier = Modifier
-                    .padding(8.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(DarkBg.copy(alpha = 0.88f))
-                    .clickable { viewModel.fetchRealLocation() }
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
                     .align(Alignment.BottomEnd)
+                    .padding(4.dp)
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(DarkBg.copy(alpha = 0.9f))
+                    .border(1.dp, EmeraldGreen.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                    .clickable { viewModel.fetchRealLocation() }
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Default.Refresh,
-                        contentDescription = "تحديث GPS",
+                        contentDescription = "تحديث موقعي",
                         tint = EmeraldGreen,
-                        modifier = Modifier.size(12.dp)
+                        modifier = Modifier.size(14.dp)
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         text = "تحديث موقعي (GPS)",
                         color = EmeraldGreen,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -539,7 +664,7 @@ private fun buildRealLeafletMapHtml(
     geofenceCircle.setStyle({ color: strokeColor, fillColor: strokeColor });
 
     branchMarker.setLatLng([bLat, bLng]);
-    branchMarker.setTooltipContent(title + ' (' + radius + 'م)');
+    branchMarker.setTooltipContent(title);
 
     empMarker.setLatLng([dLat, dLng]);
     empMarker.setStyle({ fillColor: strokeColor });

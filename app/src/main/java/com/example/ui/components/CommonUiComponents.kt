@@ -25,93 +25,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.*
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Business
-import androidx.compose.material.icons.filled.School
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import coil.compose.AsyncImage
-
-@Composable
-fun SabaUniversityShieldLogo(
-    modifier: Modifier = Modifier,
-    size: Dp = 46.dp
-) {
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(RoundedCornerShape(size * 0.25f))
-            .background(Color(0xFF0F2B1D))
-            .border(1.5.dp, Color(0xFF10B981), RoundedCornerShape(size * 0.25f)),
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize().padding(size * 0.12f)) {
-            val w = this.size.width
-            val h = this.size.height
-
-            // Shield outline path
-            val shieldPath = Path().apply {
-                moveTo(w * 0.15f, h * 0.1f)
-                lineTo(w * 0.85f, h * 0.1f)
-                lineTo(w * 0.85f, h * 0.55f)
-                cubicTo(w * 0.85f, h * 0.82f, w * 0.5f, h * 0.98f, w * 0.5f, h * 0.98f)
-                cubicTo(w * 0.5f, h * 0.98f, w * 0.15f, h * 0.82f, w * 0.15f, h * 0.55f)
-                close()
-            }
-
-            // Draw shield background gradient
-            drawPath(
-                path = shieldPath,
-                brush = Brush.verticalGradient(
-                    colors = listOf(Color(0xFF065F46), Color(0xFF064E3B), Color(0xFF022C22))
-                )
-            )
-            drawPath(
-                path = shieldPath,
-                color = Color(0xFF34D399),
-                style = Stroke(width = w * 0.04f)
-            )
-
-            // Golden Sun / Sunrise at top
-            drawCircle(
-                color = Color(0xFFFBBF24),
-                radius = w * 0.14f,
-                center = androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.36f)
-            )
-
-            // Mountain / Dam outline
-            val mountainPath = Path().apply {
-                moveTo(w * 0.22f, h * 0.62f)
-                lineTo(w * 0.42f, h * 0.42f)
-                lineTo(w * 0.55f, h * 0.52f)
-                lineTo(w * 0.65f, h * 0.38f)
-                lineTo(w * 0.78f, h * 0.62f)
-                close()
-            }
-            drawPath(path = mountainPath, color = Color(0xFF047857))
-
-            // Open Book of Knowledge at bottom of shield
-            val bookPath = Path().apply {
-                moveTo(w * 0.5f, h * 0.66f)
-                lineTo(w * 0.28f, h * 0.70f)
-                lineTo(w * 0.28f, h * 0.80f)
-                lineTo(w * 0.5f, h * 0.76f)
-                lineTo(w * 0.72f, h * 0.80f)
-                lineTo(w * 0.72f, h * 0.70f)
-                close()
-            }
-            drawPath(path = bookPath, color = Color.White)
-            drawLine(
-                color = Color(0xFF047857),
-                start = androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.66f),
-                end = androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.76f),
-                strokeWidth = w * 0.03f
-            )
-        }
-    }
-}
 
 @Composable
 fun OrgLogoAvatar(
@@ -123,12 +39,6 @@ fun OrgLogoAvatar(
     orgName: String? = null,
     orgCode: String? = null
 ) {
-    val isSabaUniversity = remember(orgName, orgCode) {
-        val n = (orgName ?: "").lowercase()
-        val c = (orgCode ?: "").lowercase()
-        n.contains("سبأ") || n.contains("saba") || c == "uni" || c == "saba"
-    }
-
     val isWebUrl = remember(logoBase64) {
         val s = logoBase64?.trim() ?: ""
         s.startsWith("http://", ignoreCase = true) || s.startsWith("https://", ignoreCase = true)
@@ -188,11 +98,6 @@ fun OrgLogoAvatar(
                     .clip(RoundedCornerShape(cornerRadius))
             )
         }
-    } else if (isSabaUniversity) {
-        SabaUniversityShieldLogo(
-            modifier = Modifier,
-            size = size
-        )
     } else {
         Box(
             modifier = Modifier

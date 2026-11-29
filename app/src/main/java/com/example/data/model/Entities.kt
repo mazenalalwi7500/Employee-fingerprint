@@ -7,15 +7,15 @@ import androidx.room.PrimaryKey
 data class OrganizationEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
-    val orgType: String, // "جامعة / معهد", "شركة / مؤسسة", "منشأة صحية", "قطاع حكومي"
+    val orgType: String,
     val adminEmail: String,
-    val joinCode: String, // e.g. "PT-8X49"
-    val logoResName: String = "img_org_hero_1785517516898",
-    val status: String = "نشط", // "نشط", "قيد المراجعة", "معلق"
-    val mrrAmountYer: Long = 250000,
-    val totalEmployees: Int = 120,
-    val activeBranches: Int = 2,
-    val createdAt: String = "2026-10-01"
+    val joinCode: String,
+    val logoResName: String = "",
+    val status: String = "نشط",
+    val mrrAmountYer: Long = 0,
+    val totalEmployees: Int = 0,
+    val activeBranches: Int = 0,
+    val createdAt: String = ""
 )
 
 @Entity(tableName = "branches")
@@ -26,7 +26,7 @@ data class BranchEntity(
     val address: String,
     val latitude: Double,
     val longitude: Double,
-    val radiusMeters: Int = 300,
+    val radiusMeters: Int = 0,
     val isActive: Boolean = true
 )
 
@@ -38,10 +38,10 @@ data class EmployeeEntity(
     val employeeCode: String,
     val fullName: String,
     val email: String,
-    val role: String = "موظف", // "مدير النظام", "مشرف فرع", "موظف"
-    val status: String = "معتمد", // "معتمد", "قيد الانتظار"
-    val registeredDevice: String = "Samsung Galaxy S24 Ultra",
-    val avatarInitial: String = "م"
+    val role: String = "موظف",
+    val status: String = "معتمد",
+    val registeredDevice: String = "",
+    val avatarInitial: String = ""
 )
 
 @Entity(tableName = "attendance_records")
@@ -55,22 +55,22 @@ data class AttendanceRecordEntity(
     val checkInTime: String,
     val checkOutTime: String = "--:--",
     val date: String,
-    val status: String, // "حضور منتظم", "تأخير", "خارج النطاق", "مهمة خارجية"
-    val geofenceStatus: String, // "داخل النطاق (45m)", "انتهاك جغرافي (850m)"
-    val verificationMethod: String = "بصمة الأصبع البيومترية",
-    val distanceMeters: Int = 45,
-    val deviceModel: String = "Samsung Galaxy S24 Ultra"
+    val status: String,
+    val geofenceStatus: String,
+    val verificationMethod: String = "بصمة حيوية + GPS",
+    val distanceMeters: Int = 0,
+    val deviceModel: String = ""
 )
 
 @Entity(tableName = "payment_gateways")
 data class PaymentGatewayEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val gatewayName: String, // "تطبيق جيب - Jeeb", "تحويل بالبطاقة الشخصية", "تحويل برقم الهاتف"
-    val providerCode: String, // "JEEB_WALLET", "KURAIMI_ID", "MOBILE_MONEY"
+    val gatewayName: String,
+    val providerCode: String,
     val description: String,
     val isEnabled: Boolean = true,
-    val totalVolumeYer: Long = 4200000,
-    val transactionCount: Int = 148,
+    val totalVolumeYer: Long = 0,
+    val transactionCount: Int = 0,
     val iconName: String = "account_balance_wallet"
 )
 
@@ -81,5 +81,5 @@ data class TransactionRecordEntity(
     val amountYer: Long,
     val paymentMethod: String,
     val timestamp: String,
-    val status: String = "مكتمل" // "مكتمل", "قيد المعالجة", "مرفوض"
+    val status: String = "مكتمل"
 )

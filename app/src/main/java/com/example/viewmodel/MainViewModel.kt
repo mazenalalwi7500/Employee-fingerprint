@@ -57,77 +57,14 @@ data class DayWorkSchedule(
     val shiftName: String = "الفترة الصباحية"
 )
 
-fun getDefaultAcademicSchedule(): List<DayWorkSchedule> = listOf(
-    DayWorkSchedule(
-        dayKey = "saturday",
-        dayNameAr = "السبت",
-        dayNameEn = "Saturday",
-        isWorkday = true,
-        startTime = "08:00 AM",
-        endTime = "12:00 PM",
-        hoursCount = 4,
-        shiftName = "الفترة الصباحية"
-    ),
-    DayWorkSchedule(
-        dayKey = "sunday",
-        dayNameAr = "الأحد",
-        dayNameEn = "Sunday",
-        isWorkday = false,
-        startTime = "--:--",
-        endTime = "--:--",
-        hoursCount = 0,
-        shiftName = "عطلة"
-    ),
-    DayWorkSchedule(
-        dayKey = "monday",
-        dayNameAr = "الإثنين",
-        dayNameEn = "Monday",
-        isWorkday = true,
-        startTime = "08:00 AM",
-        endTime = "12:00 PM",
-        hoursCount = 4,
-        shiftName = "الفترة الصباحية"
-    ),
-    DayWorkSchedule(
-        dayKey = "tuesday",
-        dayNameAr = "الثلاثاء",
-        dayNameEn = "Tuesday",
-        isWorkday = false,
-        startTime = "--:--",
-        endTime = "--:--",
-        hoursCount = 0,
-        shiftName = "عطلة"
-    ),
-    DayWorkSchedule(
-        dayKey = "wednesday",
-        dayNameAr = "الأربعاء",
-        dayNameEn = "Wednesday",
-        isWorkday = true,
-        startTime = "08:00 AM",
-        endTime = "12:00 PM",
-        hoursCount = 4,
-        shiftName = "الفترة الصباحية"
-    ),
-    DayWorkSchedule(
-        dayKey = "thursday",
-        dayNameAr = "الخميس",
-        dayNameEn = "Thursday",
-        isWorkday = false,
-        startTime = "--:--",
-        endTime = "--:--",
-        hoursCount = 0,
-        shiftName = "عطلة"
-    ),
-    DayWorkSchedule(
-        dayKey = "friday",
-        dayNameAr = "الجمعة",
-        dayNameEn = "Friday",
-        isWorkday = false,
-        startTime = "--:--",
-        endTime = "--:--",
-        hoursCount = 0,
-        shiftName = "عطلة"
-    )
+fun createNeutralWeekTemplate(): List<DayWorkSchedule> = listOf(
+    DayWorkSchedule("saturday", "السبت", "Saturday", false, "--:--", "--:--", 0, "غير محدد"),
+    DayWorkSchedule("sunday", "الأحد", "Sunday", false, "--:--", "--:--", 0, "غير محدد"),
+    DayWorkSchedule("monday", "الإثنين", "Monday", false, "--:--", "--:--", 0, "غير محدد"),
+    DayWorkSchedule("tuesday", "الثلاثاء", "Tuesday", false, "--:--", "--:--", 0, "غير محدد"),
+    DayWorkSchedule("wednesday", "الأربعاء", "Wednesday", false, "--:--", "--:--", 0, "غير محدد"),
+    DayWorkSchedule("thursday", "الخميس", "Thursday", false, "--:--", "--:--", 0, "غير محدد"),
+    DayWorkSchedule("friday", "الجمعة", "Friday", false, "--:--", "--:--", 0, "غير محدد")
 )
 
 fun getShortEmployeeName(fullName: String): String {
@@ -185,7 +122,7 @@ fun getTodayDayKey(): String {
 
 fun parseWeeklyScheduleFlexible(raw: Any?): List<DayWorkSchedule> {
     if (raw == null) return emptyList()
-    val defaultList = getDefaultAcademicSchedule()
+    val defaultList = createNeutralWeekTemplate()
     val defaultMap = defaultList.associateBy { it.dayKey }.toMutableMap()
 
     fun updateDay(key: String, map: Map<*, *>) {
@@ -209,8 +146,8 @@ fun parseWeeklyScheduleFlexible(raw: Any?): List<DayWorkSchedule> {
         val end = map["endTime"]?.toString() ?: map["end"]?.toString() ?: existing.endTime
         val hours = (map["hours"] as? Number)?.toInt()
             ?: (map["hoursCount"] as? Number)?.toInt()
-            ?: if (enabled) 4 else 0
-        val shiftName = map["shiftName"]?.toString() ?: map["period"]?.toString() ?: if (enabled) "الفترة الصباحية" else "عطلة"
+            ?: 0
+        val shiftName = map["shiftName"]?.toString() ?: map["period"]?.toString() ?: if (enabled) "دوام معتمد" else "عطلة"
 
         defaultMap[normalizedKey] = existing.copy(
             isWorkday = enabled,
@@ -296,25 +233,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var latestCapitalOrgDoc: DocumentSnapshot? = null
     private var latestLowerOrgDoc: DocumentSnapshot? = null
     private var branchesListener: ListenerRegistration? = null
+    private var orgSubBranchesListener: ListenerRegistration? = null
     private var announcementsListener: ListenerRegistration? = null
     private var attendanceListener: ListenerRegistration? = null
     private var requestsListener: ListenerRegistration? = null
     private var employeeProfileListener: ListenerRegistration? = null
     private var notificationsListener: ListenerRegistration? = null
 
+    private var orgDocExtractedBranches: List<CloudBranchLocation> = emptyList()
+    private var collectionExtractedBranches: List<CloudBranchLocation> = emptyList()
+    private var subcollectionExtractedBranches: List<CloudBranchLocation> = emptyList()
+
     val employeeShifts = MutableStateFlow<List<WorkShiftItem>>(emptyList())
-    val employeeWeeklySchedule = MutableStateFlow<List<DayWorkSchedule>>(getDefaultAcademicSchedule())
-    val employeeWorkSystem = MutableStateFlow("نظام الساعات ( 12 س / أسبوعياً )")
+    val employeeWeeklySchedule = MutableStateFlow<List<DayWorkSchedule>>(emptyList())
+    val employeeWorkSystem = MutableStateFlow("")
     val todayCompletedSessionsCount = MutableStateFlow(0)
 
     private val _firestoreNotifications = MutableStateFlow<List<EmployeeNotificationItem>>(emptyList())
     private val _readNotificationIds = MutableStateFlow<Set<String>>(emptySet())
+    private val _deletedNotificationIds = MutableStateFlow<Set<String>>(emptySet())
 
-    val organizations: StateFlow<List<OrganizationEntity>> = db.organizationDao().getAllOrganizations()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val employees: StateFlow<List<EmployeeEntity>> = db.employeeDao().getAllEmployees()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    private data class NotificationMergeContext(
+        val readIds: Set<String>,
+        val deletedIds: Set<String>,
+        val orgName: String,
+        val empName: String
+    )
 
     private val allLocalAttendanceRecords: StateFlow<List<AttendanceRecordEntity>> = db.attendanceDao().getAllAttendanceRecords()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -365,25 +309,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isMockLocationDetected = MutableStateFlow(false)
     val isMockLocationDetected: StateFlow<Boolean> = _isMockLocationDetected.asStateFlow()
 
-    // Real GPS / Location State
-    private val _branchLat = MutableStateFlow(15.350000)
+    // Real GPS / Location State (populated exclusively from Firestore branch config & real device GPS)
+    private val _branchLat = MutableStateFlow(0.0)
     val branchLat: StateFlow<Double> = _branchLat.asStateFlow()
 
-    private val _branchLng = MutableStateFlow(44.200000)
+    private val _branchLng = MutableStateFlow(0.0)
     val branchLng: StateFlow<Double> = _branchLng.asStateFlow()
 
-    private val _deviceLat = MutableStateFlow(15.350250)
+    private val _deviceLat = MutableStateFlow(0.0)
     val deviceLat: StateFlow<Double> = _deviceLat.asStateFlow()
 
-    private val _deviceLng = MutableStateFlow(44.200180)
+    private val _deviceLng = MutableStateFlow(0.0)
     val deviceLng: StateFlow<Double> = _deviceLng.asStateFlow()
 
-    private val _geofenceRadiusMeters = MutableStateFlow(300)
+    private val _geofenceRadiusMeters = MutableStateFlow(0)
     val geofenceRadiusMeters: StateFlow<Int> = _geofenceRadiusMeters.asStateFlow()
 
-    private val _simulatedDistanceMeters = MutableStateFlow(
-        calculateDistanceMeters(15.350000, 44.200000, 15.350250, 44.200180)
-    )
+    private val _simulatedDistanceMeters = MutableStateFlow(-1)
     val simulatedDistanceMeters: StateFlow<Int> = _simulatedDistanceMeters.asStateFlow()
 
     private val _isCheckedIn = MutableStateFlow(false)
@@ -393,7 +335,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val joinCodeInput = MutableStateFlow("")
     val joinedOrgCode = MutableStateFlow("")
     val joinedOrgName = MutableStateFlow("")
-    val joinedBranchName = MutableStateFlow("المقر الرئيسي")
+    val joinedBranchName = MutableStateFlow("")
     val activeOrgType = MutableStateFlow("")
     val activeOrgBadge = MutableStateFlow("منظومة التوثيق البيومتري والجغرافي")
     val orgPrimaryColorHex = MutableStateFlow<String?>(null)
@@ -402,10 +344,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val orgIsLifetime = MutableStateFlow(false)
     val orgIsActive = MutableStateFlow(true)
     val orgAnnouncement = MutableStateFlow("")
-    val workScheduleText = MutableStateFlow("08:00 ص - 04:00 م")
-    val orgWorkStartTime = MutableStateFlow("08:00")
-    val orgWorkEndTime = MutableStateFlow("16:00")
-    val orgGracePeriodMinutes = MutableStateFlow(15)
+    val workScheduleText = MutableStateFlow("")
+    val orgWorkStartTime = MutableStateFlow("")
+    val orgWorkEndTime = MutableStateFlow("")
+    val orgGracePeriodMinutes = MutableStateFlow(0)
 
     // Feature Flags controlled by System Owner (Master Admin)
     val featureAllowLeaveRequests = MutableStateFlow(true)
@@ -432,10 +374,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _employeeRequests,
         employeeShifts,
         employeeWeeklySchedule,
-        combine(_readNotificationIds, joinedOrgName, loggedInEmployeeName) { readIds, orgName, empName ->
-            Triple(readIds, orgName, empName)
+        combine(_readNotificationIds, _deletedNotificationIds, joinedOrgName, loggedInEmployeeName) { readIds, deletedIds, orgName, empName ->
+            NotificationMergeContext(readIds, deletedIds, orgName, empName)
         }
-    ) { fsNotifs, reqs, shifts, weeklySchedule, (readIds, orgName, empFullName) ->
+    ) { fsNotifs, reqs, shifts, weeklySchedule, ctx ->
+        val readIds = ctx.readIds
+        val deletedIds = ctx.deletedIds
+        val orgName = ctx.orgName
+        val empFullName = ctx.empName
+
         val list = mutableListOf<EmployeeNotificationItem>()
         val actualOrgName = orgName.ifBlank { joinedOrgCode.value.ifBlank { "مؤسستك" } }
         val shortName = getShortEmployeeName(empFullName.ifBlank { "زميلنا العزيز" })
@@ -487,17 +434,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        // 3. Personalized Daily Shift & Work Schedule Notifications (بناءً على جدول الساعات المعتمد للموظف من المؤسسة)
+        // 3. Personalized Daily Shift & Work Schedule Notifications (من جدول الساعات الفعلي للموظف فقط)
         val todaySchedule = weeklySchedule.find { it.dayKey.equals(todayKey, ignoreCase = true) }
-            ?: weeklySchedule.firstOrNull { it.isWorkday }
-            ?: DayWorkSchedule(todayKey, "السبت", "Saturday", true, "08:00 AM", "12:00 PM", 4, "الفترة الصباحية")
 
-        if (todaySchedule.isWorkday) {
+        if (todaySchedule != null && todaySchedule.isWorkday) {
             val shiftPeriodName = shifts.firstOrNull()?.name ?: todaySchedule.shiftName
             val shiftStartTime = formatDisplayTimeAr(shifts.firstOrNull()?.startTime ?: todaySchedule.startTime)
             val shiftEndTime = formatDisplayTimeAr(shifts.firstOrNull()?.endTime ?: todaySchedule.endTime)
 
-            // إشعار بدء الدوام الميداني
             val startNotifId = "shift_start_today_${todayIso}_${todaySchedule.dayKey}"
             list.add(
                 EmployeeNotificationItem(
@@ -512,7 +456,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             )
 
-            // إشعار انتهاء فترة العمل والانصراف
             val endNotifId = "shift_end_today_${todayIso}_${todaySchedule.dayKey}"
             list.add(
                 EmployeeNotificationItem(
@@ -526,8 +469,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     isUrgent = false
                 )
             )
-        } else {
-            // إشعار العطلة والراحة الأسبوعية
+        } else if (todaySchedule != null) {
             val holidayNotifId = "shift_holiday_today_${todayIso}_${todaySchedule.dayKey}"
             list.add(
                 EmployeeNotificationItem(
@@ -543,7 +485,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
 
-        list.sortedByDescending { it.id }
+        list.filterNot { deletedIds.contains(it.id) }.sortedByDescending { it.id }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val unreadNotificationsCount: StateFlow<Int> = employeeNotifications.map { list ->
@@ -576,61 +518,43 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // إشعار تجريبي فوري لبدء الدوام الصباحي وفق طلب المستخدم
-    fun triggerShiftStartTestNotification() {
-        val currentOrg = joinedOrgName.value.ifBlank { joinedOrgCode.value.ifBlank { "مؤسستك" } }
-        val shortName = getShortEmployeeName(loggedInEmployeeName.value.ifBlank { "زميلنا العزيز" })
-        val todayKey = getTodayDayKey()
-        val schedule = employeeWeeklySchedule.value.find { it.dayKey.equals(todayKey, ignoreCase = true) }
-            ?: employeeWeeklySchedule.value.firstOrNull { it.isWorkday }
-            ?: DayWorkSchedule(todayKey, "السبت", "Saturday", true, "08:00 AM", "12:00 PM", 4, "الفترة الصباحية")
-        val startTime = formatDisplayTimeAr(schedule.startTime)
-
-        SystemNotificationHelper.showSystemNotification(
-            context = getApplication(),
-            notificationId = 10101,
-            title = "تذكير بموعد الدوام • $currentOrg",
-            message = "تذكير زميلي الفاضل $shortName اليوم ${schedule.dayNameAr} بدأ فترتك (${schedule.shiftName}) في تمام الساعة $startTime لدى $currentOrg. يُرجى التواجد لتسجيل بصمة الحضور.",
-            subText = currentOrg
-        )
+    private fun notifPrefsKey(suffix: String): String {
+        val org = joinedOrgCode.value.ifBlank { "default" }
+        val emp = loggedInEmployeeCode.value.ifBlank { "default" }
+        return "notif_${suffix}_${org}_${emp}"
     }
 
-    // إشعار تجريبي فوري لانتهاء فترة العمل والانصراف
-    fun triggerShiftEndTestNotification() {
-        val currentOrg = joinedOrgName.value.ifBlank { joinedOrgCode.value.ifBlank { "مؤسستك" } }
-        SystemNotificationHelper.showSystemNotification(
-            context = getApplication(),
-            notificationId = 10102,
-            title = "انتهاء فترة العمل • $currentOrg",
-            message = "انتهت فترة عملك، شكراً لك على تواجدك وعملك الجاد لدى $currentOrg، نرجو عدم نسيان تأكيد بصمة الانصراف.",
-            subText = currentOrg
-        )
-    }
-
-    // إشعار تجريبي فوري لاعتماد الإجازة
-    fun triggerLeaveApprovalTestNotification() {
-        val currentOrg = joinedOrgName.value.ifBlank { joinedOrgCode.value.ifBlank { "مؤسستك" } }
-        val testId = (System.currentTimeMillis() % 100000).toInt()
-        SystemNotificationHelper.showSystemNotification(
-            context = getApplication(),
-            notificationId = testId,
-            title = "اعتماد طلب الإجازة",
-            message = "تم قبول طلب الإجازة المقدم بنجاح من قبل $currentOrg.",
-            subText = currentOrg
-        )
-    }
-
-    fun triggerTestSystemNotification() {
-        triggerShiftStartTestNotification()
+    private fun loadSavedNotificationStates() {
+        val savedRead = sharedPrefs.getStringSet(notifPrefsKey("read"), emptySet()) ?: emptySet()
+        val savedDeleted = sharedPrefs.getStringSet(notifPrefsKey("deleted"), emptySet()) ?: emptySet()
+        _readNotificationIds.value = savedRead.toSet()
+        _deletedNotificationIds.value = savedDeleted.toSet()
     }
 
     fun markNotificationAsRead(id: String) {
-        _readNotificationIds.value = _readNotificationIds.value + id
+        val updated = _readNotificationIds.value + id
+        _readNotificationIds.value = updated
+        sharedPrefs.edit().putStringSet(notifPrefsKey("read"), HashSet(updated)).apply()
     }
 
     fun markAllNotificationsAsRead() {
         val allIds = employeeNotifications.value.map { it.id }.toSet()
-        _readNotificationIds.value = _readNotificationIds.value + allIds
+        val updated = _readNotificationIds.value + allIds
+        _readNotificationIds.value = updated
+        sharedPrefs.edit().putStringSet(notifPrefsKey("read"), HashSet(updated)).apply()
+    }
+
+    fun deleteNotification(id: String) {
+        val updated = _deletedNotificationIds.value + id
+        _deletedNotificationIds.value = updated
+        sharedPrefs.edit().putStringSet(notifPrefsKey("deleted"), HashSet(updated)).apply()
+    }
+
+    fun deleteAllNotifications() {
+        val allIds = employeeNotifications.value.map { it.id }.toSet()
+        val updated = _deletedNotificationIds.value + allIds
+        _deletedNotificationIds.value = updated
+        sharedPrefs.edit().putStringSet(notifPrefsKey("deleted"), HashSet(updated)).apply()
     }
 
     private fun readDoubleFlexible(mapOrDoc: Any?, vararg keys: String): Double? {
@@ -671,17 +595,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (empName.isNotBlank()) loggedInEmployeeName.value = empName
         if (empCode.isNotBlank()) loggedInEmployeeCode.value = empCode
+        loadSavedNotificationStates()
 
         viewModelScope.launch {
             // الاستماع المتزامن لكلتا المجموعتين Organizations (لوحة المالك) و organizations (لوحة الموارد البشرية) ودمج حقولهما لحظياً
             try {
                 suspend fun resolveDocId(collectionName: String): String {
+                    val candidates = listOf(
+                        trimmedCode,
+                        trimmedCode.removePrefix("PT-"),
+                        "PT-${trimmedCode.removePrefix("PT-")}"
+                    ).distinct()
                     try {
-                        val directDoc = firestore.collection(collectionName).document(trimmedCode).get().await()
-                        if (directDoc.exists()) return directDoc.id
-                        for (field in listOf("orgCode", "code", "joinCode")) {
-                            val q = firestore.collection(collectionName).whereEqualTo(field, trimmedCode).limit(1).get().await()
-                            if (!q.isEmpty) return q.documents.first().id
+                        for (candidate in candidates) {
+                            val directDoc = firestore.collection(collectionName).document(candidate).get().await()
+                            if (directDoc.exists()) return directDoc.id
+                        }
+                        for (candidate in candidates) {
+                            for (field in listOf("orgCode", "code", "joinCode", "id", "orgId")) {
+                                val q = firestore.collection(collectionName).whereEqualTo(field, candidate).limit(1).get().await()
+                                if (!q.isEmpty) return q.documents.first().id
+                            }
                         }
                     } catch (_: Exception) {
                     }
@@ -693,6 +627,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
                 latestCapitalOrgDoc = null
                 latestLowerOrgDoc = null
+                orgDocExtractedBranches = emptyList()
+                collectionExtractedBranches = emptyList()
+                subcollectionExtractedBranches = emptyList()
 
                 orgCapitalListener?.remove()
                 orgCapitalListener = firestore.collection("Organizations").document(capitalDocId)
@@ -713,29 +650,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
 
                 // الاستماع للفروع المتعددة إذا كانت المؤسسة لديها عدة فروع في مجموعة branches
+                val branchMatchCodes = listOf(
+                    trimmedCode,
+                    trimmedCode.removePrefix("PT-"),
+                    lowerDocId,
+                    capitalDocId
+                ).distinct()
                 branchesListener?.remove()
                 branchesListener = firestore.collection("branches")
-                    .whereEqualTo("orgCode", trimmedCode)
+                    .whereIn("orgCode", branchMatchCodes.take(10))
                     .addSnapshotListener { querySnapshot, _ ->
-                        if (querySnapshot != null && !querySnapshot.isEmpty) {
-                            val dynamicBranches = querySnapshot.documents.mapNotNull { doc ->
-                                val lat = readDoubleFlexible(doc, "latitude", "lat") ?: return@mapNotNull null
-                                val lng = readDoubleFlexible(doc, "longitude", "lng") ?: return@mapNotNull null
-                                val rad = readDoubleFlexible(doc, "radiusMeters", "radius")?.toInt() ?: 300
-                                val bName = readStringFlexible(doc, "name", "locationName", "branchName", "title") ?: "فرع معتمد"
-                                val bAddr = readStringFlexible(doc, "address", "description") ?: bName
-                                CloudBranchLocation(
-                                    id = doc.id,
-                                    name = bName,
-                                    address = bAddr,
-                                    latitude = lat,
-                                    longitude = lng,
-                                    radiusMeters = rad
-                                )
+                        if (querySnapshot != null) {
+                            collectionExtractedBranches = querySnapshot.documents.mapNotNull { doc ->
+                                parseBranchFromAnySource(doc, doc.id, "فرع معتمد")
                             }
-                            if (dynamicBranches.isNotEmpty()) {
-                                mergeAndSelectNearestBranch(dynamicBranches)
+                            rebuildActiveBranches()
+                        }
+                    }
+
+                // الاستماع أيضاً للمجموعة الفرعية organizations/{id}/branches إذا حفظت لوحة المؤسسة الفروع بداخلها
+                orgSubBranchesListener?.remove()
+                orgSubBranchesListener = firestore.collection("organizations")
+                    .document(lowerDocId)
+                    .collection("branches")
+                    .addSnapshotListener { querySnapshot, _ ->
+                        if (querySnapshot != null) {
+                            subcollectionExtractedBranches = querySnapshot.documents.mapNotNull { doc ->
+                                parseBranchFromAnySource(doc, "SUB_${doc.id}", "فرع معتمد")
                             }
+                            rebuildActiveBranches()
                         }
                     }
 
@@ -777,35 +720,73 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun parseBranchFromAnySource(
+        source: Any?,
+        branchId: String,
+        defaultName: String,
+        fallbackRadius: Int = 300
+    ): CloudBranchLocation? {
+        val nestedGeo = when (source) {
+            is DocumentSnapshot -> (source.get("geofence") ?: source.get("location") ?: source.get("coordinates") ?: source.get("center")) as? Map<*, *>
+            is Map<*, *> -> (source["geofence"] ?: source["location"] ?: source["coordinates"] ?: source["center"]) as? Map<*, *>
+            else -> null
+        }
+        val lat = readDoubleFlexible(source, "geofenceLat", "centerLat", "latitude", "lat")
+            ?: readDoubleFlexible(nestedGeo, "geofenceLat", "centerLat", "latitude", "lat")
+            ?: return null
+        val lng = readDoubleFlexible(source, "geofenceLng", "centerLng", "longitude", "lng")
+            ?: readDoubleFlexible(nestedGeo, "geofenceLng", "centerLng", "longitude", "lng")
+            ?: return null
+        if (lat == 0.0 && lng == 0.0) return null
+
+        val rad = (readDoubleFlexible(source, "geofenceRadius", "radiusMeters", "radius")
+            ?: readDoubleFlexible(nestedGeo, "geofenceRadius", "radiusMeters", "radius"))?.toInt()
+            ?: fallbackRadius
+        val name = readStringFlexible(source, "name", "locationName", "branchName", "siteName", "geofenceName", "title")
+            ?: readStringFlexible(nestedGeo, "name", "locationName", "branchName")
+            ?: defaultName
+        val addr = readStringFlexible(source, "address", "locationAddress", "description") ?: name
+        return CloudBranchLocation(
+            id = branchId,
+            name = name,
+            address = addr,
+            latitude = lat,
+            longitude = lng,
+            radiusMeters = rad.coerceAtLeast(10)
+        )
+    }
+
     private fun applyMergedOrganizationSnapshots(
         capitalDoc: DocumentSnapshot?,
         lowerDoc: DocumentSnapshot?,
         fallbackCode: String
     ) {
-        val docs = listOfNotNull(capitalDoc, lowerDoc)
-        if (docs.isEmpty()) return
+        // أولوية الإدارة التنفيذية (organizations) لإعدادات المقر والدوام والهوية، وأولوية مالك النظام (Organizations) للاشتراك والصلاحيات
+        val hrFirstDocs = listOfNotNull(lowerDoc, capitalDoc)
+        val adminFirstDocs = listOfNotNull(capitalDoc, lowerDoc)
+        if (hrFirstDocs.isEmpty()) return
 
-        fun readStrFromDocs(vararg keys: String): String? =
-            docs.firstNotNullOfOrNull { readStringFlexible(it, *keys) }
+        fun readStrFromDocs(sourceDocs: List<DocumentSnapshot>, vararg keys: String): String? =
+            sourceDocs.firstNotNullOfOrNull { readStringFlexible(it, *keys) }
 
-        fun readDblFromDocs(vararg keys: String): Double? =
-            docs.firstNotNullOfOrNull { readDoubleFlexible(it, *keys) }
+        fun readDblFromDocs(sourceDocs: List<DocumentSnapshot>, vararg keys: String): Double? =
+            sourceDocs.firstNotNullOfOrNull { readDoubleFlexible(it, *keys) }
 
-        val subMap = docs.firstNotNullOfOrNull { it.get("subscription") as? Map<*, *> }
-        val featuresMap = docs.firstNotNullOfOrNull { it.get("features") as? Map<*, *> }
+        val subMap = adminFirstDocs.firstNotNullOfOrNull { it.get("subscription") as? Map<*, *> }
+        val featuresMap = adminFirstDocs.firstNotNullOfOrNull { it.get("features") as? Map<*, *> }
 
-        val resolvedOrgName = readStrFromDocs("name", "orgName", "organizationName") ?: fallbackCode
+        val resolvedOrgName = readStrFromDocs(hrFirstDocs, "name", "orgName", "organizationName") ?: fallbackCode
         joinedOrgName.value = resolvedOrgName
         if (resolvedOrgName.isNotBlank() && resolvedOrgName != fallbackCode) {
             sharedPrefs.edit().putString("orgName", resolvedOrgName).apply()
         }
-        activeOrgType.value = readStrFromDocs("orgType", "type", "category") ?: ""
-        orgPrimaryColorHex.value = readStrFromDocs("themeColor", "primaryColor", "color")
-        orgLogoBase64.value = readStrFromDocs("logo", "logoBase64", "logoUrl")
+        activeOrgType.value = readStrFromDocs(hrFirstDocs, "orgType", "type", "category") ?: ""
+        orgPrimaryColorHex.value = readStrFromDocs(hrFirstDocs, "themeColor", "primaryColor", "color")
+        orgLogoBase64.value = readStrFromDocs(hrFirstDocs, "logo", "logoBase64", "logoUrl")
 
-        val isLifetime = docs.firstNotNullOfOrNull { it.getBoolean("isLifetime") }
+        val isLifetime = adminFirstDocs.firstNotNullOfOrNull { it.getBoolean("isLifetime") }
             ?: (subMap?.get("isLifetime") as? Boolean)
-            ?: docs.any {
+            ?: adminFirstDocs.any {
                 val lt = (it.getString("licenseType") ?: it.getString("planType") ?: "").lowercase()
                 lt == "lifetime" || lt.contains("مدى الحياة") || lt.contains("مملوك")
             } || ((subMap?.get("type") as? String ?: subMap?.get("planName") as? String ?: "").lowercase().let {
@@ -813,7 +794,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             })
         orgIsLifetime.value = isLifetime
 
-        val rawSubEnd = readStrFromDocs("subscriptionEnd")
+        val rawSubEnd = readStrFromDocs(adminFirstDocs, "subscriptionEnd")
             ?: readStringFlexible(subMap, "endDate", "subscriptionEnd")
             ?: ""
         orgSubscriptionEnd.value = if (isLifetime) {
@@ -824,25 +805,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         // قراءة التفعيلات والخواص الممنوحة للمؤسسة من مالك النظام (features)
         featureAllowLeaveRequests.value = (featuresMap?.get("allowLeaveRequests") as? Boolean)
-            ?: docs.firstNotNullOfOrNull { it.getBoolean("allowLeaveRequests") }
+            ?: adminFirstDocs.firstNotNullOfOrNull { it.getBoolean("allowLeaveRequests") }
             ?: true
         featureAllowMultipleLocations.value = (featuresMap?.get("allowMultipleLocations") as? Boolean)
-            ?: docs.firstNotNullOfOrNull { it.getBoolean("allowMultipleLocations") }
+            ?: adminFirstDocs.firstNotNullOfOrNull { it.getBoolean("allowMultipleLocations") }
             ?: true
         featureStrictDeviceBinding.value = (featuresMap?.get("strictDeviceBinding") as? Boolean)
-            ?: docs.firstNotNullOfOrNull { it.getBoolean("strictDeviceBinding") }
+            ?: adminFirstDocs.firstNotNullOfOrNull { it.getBoolean("strictDeviceBinding") }
             ?: true
         featureAllowAnnouncements.value = (featuresMap?.get("allowAnnouncements") as? Boolean)
-            ?: docs.firstNotNullOfOrNull { it.getBoolean("allowAnnouncements") }
+            ?: adminFirstDocs.firstNotNullOfOrNull { it.getBoolean("allowAnnouncements") }
             ?: true
 
         val subStatus = readStringFlexible(subMap, "status")?.lowercase() ?: ""
-        val docStatus = readStrFromDocs("status")?.lowercase() ?: ""
-        val boolActive = docs.firstNotNullOfOrNull { it.getBoolean("isActive") } ?: true
+        val docStatus = readStrFromDocs(adminFirstDocs, "status")?.lowercase() ?: ""
+        val boolActive = adminFirstDocs.firstNotNullOfOrNull { it.getBoolean("isActive") } ?: true
         orgIsActive.value = boolActive && docStatus != "suspended" && subStatus != "suspended"
 
-        val docAnnouncement = readStrFromDocs("announcement", "urgentAnnouncement", "notice", "broadcastMessage")
-        val hasAnnouncementField = docs.any {
+        val docAnnouncement = readStrFromDocs(hrFirstDocs, "announcement", "urgentAnnouncement", "notice", "broadcastMessage")
+        val hasAnnouncementField = hrFirstDocs.any {
             it.contains("announcement") || it.contains("urgentAnnouncement") || it.contains("notice") || it.contains("broadcastMessage")
         }
         if (!featureAllowAnnouncements.value) {
@@ -853,9 +834,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             orgAnnouncement.value = ""
         }
 
-        val start = readStrFromDocs("workStartTime", "startTime")
-        val end = readStrFromDocs("workEndTime", "endTime")
-        val grace = readDblFromDocs("gracePeriodMinutes", "gracePeriod", "lateGraceMinutes")?.toInt()
+        val start = readStrFromDocs(hrFirstDocs, "workStartTime", "startTime")
+        val end = readStrFromDocs(hrFirstDocs, "workEndTime", "endTime")
+        val grace = readDblFromDocs(hrFirstDocs, "gracePeriodMinutes", "gracePeriod", "lateGraceMinutes")?.toInt()
         if (grace != null && grace >= 0) {
             orgGracePeriodMinutes.value = grace
         }
@@ -869,85 +850,69 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        // قراءة النطاق الجغرافي الرئيسي من أي من الوثيقتين (يدعم geofenceLat/geofenceLng والحقول المباشرة أو الكائن المتداخل geofence)
-        val geofenceMap = docs.firstNotNullOfOrNull { it.get("geofence") as? Map<*, *> }
-        val lat = readDblFromDocs("geofenceLat", "latitude", "lat")
-            ?: readDoubleFlexible(geofenceMap, "geofenceLat", "latitude", "lat")
-        val lng = readDblFromDocs("geofenceLng", "longitude", "lng")
-            ?: readDoubleFlexible(geofenceMap, "geofenceLng", "longitude", "lng")
-        val radius = (readDblFromDocs("geofenceRadius", "radiusMeters", "radius")
-            ?: readDoubleFlexible(geofenceMap, "geofenceRadius", "radiusMeters", "radius"))?.toInt()
-        val locName = readStrFromDocs("locationName", "branchName", "siteName", "geofenceName")
-            ?: readStringFlexible(geofenceMap, "name", "locationName", "branchName")
-            ?: "المقر الرئيسي - ${joinedOrgName.value}"
-
-        val extractedBranches = mutableListOf<CloudBranchLocation>()
-        if (lat != null && lng != null) {
-            extractedBranches.add(
-                CloudBranchLocation(
-                    id = "MAIN_BRANCH",
-                    name = locName,
-                    address = readStrFromDocs("address", "locationAddress") ?: locName,
-                    latitude = lat,
-                    longitude = lng,
-                    radiusMeters = radius ?: 300
-                )
+        // قراءة النطاق الجغرافي الرئيسي بأولوية لوحة المؤسسة (organizations) ثم لوحة المالك (Organizations)
+        val mainBranch = hrFirstDocs.firstNotNullOfOrNull { doc ->
+            parseBranchFromAnySource(
+                source = doc,
+                branchId = "MAIN_BRANCH",
+                defaultName = "المقر الرئيسي - ${joinedOrgName.value}"
             )
         }
 
-        // دعم مصفوفة الفروع داخل مستند المؤسسة (branches أو locations أو geofences) إذا كانت ميزة تعدد المواقع مفعلة
+        val extractedBranches = mutableListOf<CloudBranchLocation>()
+        if (mainBranch != null) {
+            extractedBranches.add(mainBranch)
+        }
+
+        // دعم مصفوفة الفروع داخل مستند المؤسسة (branches أو locations أو geofences) بأولوية لوحة المؤسسة
         if (featureAllowMultipleLocations.value) {
-            val rawBranchesList = docs.firstNotNullOfOrNull {
-                (it.get("branches") ?: it.get("locations") ?: it.get("geofences")) as? List<*>
+            val rawBranchesList = hrFirstDocs.firstNotNullOfOrNull {
+                ((it.get("branches") ?: it.get("locations") ?: it.get("geofences")) as? List<*>)
+                    ?.takeIf { list -> list.isNotEmpty() }
             }
             rawBranchesList?.forEachIndexed { index, item ->
                 val bMap = item as? Map<*, *> ?: return@forEachIndexed
-                val bLat = readDoubleFlexible(bMap, "latitude", "lat") ?: return@forEachIndexed
-                val bLng = readDoubleFlexible(bMap, "longitude", "lng") ?: return@forEachIndexed
-                val bRad = readDoubleFlexible(bMap, "radiusMeters", "radius")?.toInt() ?: (radius ?: 300)
-                val bName = readStringFlexible(bMap, "name", "locationName", "branchName") ?: "فرع #${index + 1}"
-                val bAddr = readStringFlexible(bMap, "address", "description") ?: bName
-                extractedBranches.add(
-                    CloudBranchLocation(
-                        id = "BRANCH_$index",
-                        name = bName,
-                        address = bAddr,
-                        latitude = bLat,
-                        longitude = bLng,
-                        radiusMeters = bRad
-                    )
-                )
+                val parsed = parseBranchFromAnySource(
+                    source = bMap,
+                    branchId = "BRANCH_$index",
+                    defaultName = "فرع #${index + 1}",
+                    fallbackRadius = mainBranch?.radiusMeters ?: 300
+                ) ?: return@forEachIndexed
+                extractedBranches.add(parsed)
             }
-        } else {
-            // إذا تم إيقاف تعدد الفروع، نكتفي بالمقر الرئيسي فقط
-            _orgBranches.value = extractedBranches.filter { it.id == "MAIN_BRANCH" }
         }
 
-        if (extractedBranches.isNotEmpty()) {
-            mergeAndSelectNearestBranch(extractedBranches)
-        }
+        orgDocExtractedBranches = extractedBranches
+        rebuildActiveBranches()
     }
 
-    private fun mergeAndSelectNearestBranch(newBranches: List<CloudBranchLocation>) {
-        val currentMap = if (featureAllowMultipleLocations.value) {
-            _orgBranches.value.associateBy { it.id }.toMutableMap()
+    private fun rebuildActiveBranches() {
+        val combined = if (featureAllowMultipleLocations.value) {
+            val map = linkedMapOf<String, CloudBranchLocation>()
+            orgDocExtractedBranches.forEach { map[it.id] = it }
+            collectionExtractedBranches.forEach { map[it.id] = it }
+            subcollectionExtractedBranches.forEach { map[it.id] = it }
+            map.values.toList()
         } else {
-            mutableMapOf()
+            val mainOnly = orgDocExtractedBranches.filter { it.id == "MAIN_BRANCH" }
+            if (mainOnly.isNotEmpty()) mainOnly
+            else (collectionExtractedBranches + subcollectionExtractedBranches + orgDocExtractedBranches).take(1)
         }
-        newBranches.forEach { branch ->
-            if (featureAllowMultipleLocations.value || branch.id == "MAIN_BRANCH" || currentMap.isEmpty()) {
-                currentMap[branch.id] = branch
-            }
-        }
-        val allBranches = currentMap.values.toList()
-        _orgBranches.value = allBranches
+
+        _orgBranches.value = combined
+        if (combined.isEmpty()) return
 
         // اختيار الفرع المحدد من قِبل الموظف أو أقرب فرع تلقائياً بناءً على إحداثيات GPS الحالية
-        val chosen = allBranches.firstOrNull { it.id == _selectedBranchId.value }
-            ?: allBranches.minByOrNull {
-                calculateDistanceMeters(it.latitude, it.longitude, _deviceLat.value, _deviceLng.value)
+        val hasDeviceFix = _deviceLat.value != 0.0 || _deviceLng.value != 0.0
+        val chosen = combined.firstOrNull { it.id == _selectedBranchId.value }
+            ?: if (hasDeviceFix) {
+                combined.minByOrNull {
+                    calculateDistanceMeters(it.latitude, it.longitude, _deviceLat.value, _deviceLng.value)
+                }
+            } else {
+                null
             }
-            ?: allBranches.first()
+            ?: combined.first()
 
         applyActiveBranch(chosen)
     }
@@ -963,12 +928,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _branchLat.value = branch.latitude
         _branchLng.value = branch.longitude
         _geofenceRadiusMeters.value = branch.radiusMeters
-        _simulatedDistanceMeters.value = calculateDistanceMeters(
-            branch.latitude,
-            branch.longitude,
-            _deviceLat.value,
-            _deviceLng.value
-        )
+        val hasDeviceFix = _deviceLat.value != 0.0 || _deviceLng.value != 0.0
+        _simulatedDistanceMeters.value = if (hasDeviceFix) {
+            calculateDistanceMeters(
+                branch.latitude,
+                branch.longitude,
+                _deviceLat.value,
+                _deviceLng.value
+            )
+        } else {
+            -1
+        }
     }
 
     private fun listenToEmployeeAttendance(empCode: String, orgCode: String) {
@@ -1016,7 +986,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         checkOutTime = checkOut,
                         date = dateVal,
                         status = statusText,
-                        geofenceStatus = doc.getString("geofenceStatus") ?: "داخل النطاق (${dist}م)",
+                        geofenceStatus = doc.getString("geofenceStatus") ?: "داخل مقر العمل",
                         verificationMethod = doc.getString("verificationMethod") ?: "بصمة حيوية + GPS",
                         distanceMeters = dist,
                         deviceModel = doc.getString("deviceModel") ?: currentDeviceModel
@@ -1266,9 +1236,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        _simulatedDistanceMeters.value = calculateDistanceMeters(
-            _branchLat.value, _branchLng.value, lat, lng
-        )
+        val hasBranchFix = _branchLat.value != 0.0 || _branchLng.value != 0.0
+        _simulatedDistanceMeters.value = if (hasBranchFix) {
+            calculateDistanceMeters(_branchLat.value, _branchLng.value, lat, lng)
+        } else {
+            -1
+        }
     }
 
     private fun calculateDistanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Int {
@@ -1287,7 +1260,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun verifyGeofenceBeforeBiometrics(onGeofencePassed: () -> Unit) {
         viewModelScope.launch {
             _verificationState.value = VerificationState.CHECKING_GEOFENCE
-            _verificationMessage.value = "جاري قراءة إحداثيات الأقمار الصناعية (GPS) ومقارنتها بموقع المؤسسة قبل فتح البصمة..."
+            _verificationMessage.value = "جاري التحقق من موقعك مقارنة بمقر العمل..."
 
             val locationManager = LocationManagerUtils(getApplication())
             val location = locationManager.getCurrentLocation()
@@ -1343,14 +1316,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
 
+            val hasBranchConfig = (_branchLat.value != 0.0 || _branchLng.value != 0.0) && _geofenceRadiusMeters.value > 0
+            if (!hasBranchConfig) {
+                _verificationState.value = VerificationState.ERROR
+                _verificationMessage.value = "لم يتم تحديد الموقع الجغرافي لمقر العمل من لوحة الإدارة بعد."
+                delay(4000)
+                _verificationState.value = VerificationState.IDLE
+                _verificationMessage.value = ""
+                return@launch
+            }
+
             val distance = _simulatedDistanceMeters.value
             val radius = _geofenceRadiusMeters.value
-            val isInside = distance <= radius
+            val isInside = distance in 0..radius
             val activeBranchTitle = joinedBranchName.value.ifBlank { "المقر الرئيسي" }
 
             if (!isInside) {
                 _verificationState.value = VerificationState.ERROR
-                _verificationMessage.value = "تم منع فتح البصمة: أنت خارج النطاق الجغرافي لـ ($activeBranchTitle) بمسافة ${distance}م (النطاق المسموح: ${radius}م)."
+                _verificationMessage.value = "أنت لست في الموقع الصحيح من مقر العمل ($activeBranchTitle). يُرجى التواجد داخل مقر العمل لتسجيل البصمة."
                 delay(4500)
                 _verificationState.value = VerificationState.IDLE
                 _verificationMessage.value = ""
@@ -1358,7 +1341,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             _verificationState.value = VerificationState.SCANNING_BIOMETRICS
-            _verificationMessage.value = "تم التأكد من وجودك داخل النطاق (${distance}م).. يرجى وضع بصمتك الآن"
+            _verificationMessage.value = "تم التحقق من تواجدك في مقر العمل.. يرجى وضع بصمتك الآن"
             onGeofencePassed()
         }
     }
@@ -1377,7 +1360,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             if (!skipGeofenceRecheck) {
                 _verificationState.value = VerificationState.CHECKING_GEOFENCE
-                _verificationMessage.value = "جاري قراءة إحداثيات الأقمار الصناعية (GPS) والتحقق من النطاق..."
+                _verificationMessage.value = "جاري التحقق من موقعك مقارنة بمقر العمل..."
 
                 val locationManager = LocationManagerUtils(getApplication())
                 val location = locationManager.getCurrentLocation()
@@ -1435,14 +1418,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
 
+            val hasBranchConfig = (_branchLat.value != 0.0 || _branchLng.value != 0.0) && _geofenceRadiusMeters.value > 0
+            if (!hasBranchConfig) {
+                _verificationState.value = VerificationState.ERROR
+                _verificationMessage.value = "لم يتم تحديد الموقع الجغرافي لمقر العمل من لوحة الإدارة بعد."
+                delay(4000)
+                _verificationState.value = VerificationState.IDLE
+                _verificationMessage.value = ""
+                return@launch
+            }
+
             val distance = _simulatedDistanceMeters.value
             val radius = _geofenceRadiusMeters.value
-            val isInside = distance <= radius
+            val isInside = distance in 0..radius
             val activeBranchTitle = joinedBranchName.value.ifBlank { "المقر الرئيسي" }
 
             if (!isInside) {
                 _verificationState.value = VerificationState.ERROR
-                _verificationMessage.value = "فشل: أنت خارج نطاق ($activeBranchTitle) بمسافة ${distance}م (النطاق المسموح: ${radius}م)."
+                _verificationMessage.value = "أنت لست في الموقع الصحيح من مقر العمل ($activeBranchTitle). يُرجى التواجد داخل مقر العمل لتسجيل البصمة."
                 delay(4500)
                 _verificationState.value = VerificationState.IDLE
                 _verificationMessage.value = ""
@@ -1489,7 +1482,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 isLateCheckIn -> "late"
                 else -> "present"
             }
-            val geofenceLabel = "داخل النطاق (${distance}م)"
+            val geofenceLabel = "داخل مقر العمل"
             val todayRecords = _cloudAttendanceRecords.value.filter {
                 (it.date == dateStr || it.date == isoDateStr)
             }
