@@ -17,10 +17,12 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.FileWriter
 import java.text.SimpleDateFormat
@@ -230,19 +232,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private var orgCapitalListener: ListenerRegistration? = null
     private var orgLowerListener: ListenerRegistration? = null
+    private var orgLowerQueryListener: ListenerRegistration? = null
     private var latestCapitalOrgDoc: DocumentSnapshot? = null
     private var latestLowerOrgDoc: DocumentSnapshot? = null
     private var branchesListener: ListenerRegistration? = null
     private var orgSubBranchesListener: ListenerRegistration? = null
+    private var orgCapSubBranchesListener: ListenerRegistration? = null
     private var announcementsListener: ListenerRegistration? = null
     private var attendanceListener: ListenerRegistration? = null
     private var requestsListener: ListenerRegistration? = null
     private var employeeProfileListener: ListenerRegistration? = null
     private var notificationsListener: ListenerRegistration? = null
 
+    private var activeCapitalDocId: String = ""
+    private var activeLowerDocId: String = ""
+    private var activeBranchMatchCodes: List<String> = emptyList()
+    private var isManualBranchSelection: Boolean = false
+
     private var orgDocExtractedBranches: List<CloudBranchLocation> = emptyList()
     private var collectionExtractedBranches: List<CloudBranchLocation> = emptyList()
     private var subcollectionExtractedBranches: List<CloudBranchLocation> = emptyList()
+    private var capSubcollectionExtractedBranches: List<CloudBranchLocation> = emptyList()
 
     val employeeShifts = MutableStateFlow<List<WorkShiftItem>>(emptyList())
     val employeeWeeklySchedule = MutableStateFlow<List<DayWorkSchedule>>(emptyList())
@@ -624,12 +634,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
                 val capitalDocId = resolveDocId("Organizations")
                 val lowerDocId = resolveDocId("organizations")
+                val branchMatchCodes = listOf(
+                    trimmedCode,
+                    trimmedCode.removePrefix("PT-"),
+                    lowerDocId,
+                    capitalDocId
+                ).distinct()
+
+                activeCapitalDocId = capitalDocId
+                activeLowerDocId = lowerDocId
+                activeBranchMatchCodes = branchMatchCodes
+                isManualBranchSelection = false
 
                 latestCapitalOrgDoc = null
                 latestLowerOrgDoc = null
                 orgDocExtractedBranches = emptyList()
                 collectionExtractedBranches = emptyList()
                 subcollectionExtractedBranches = emptyList()
+                capSubcollectionExtractedBranches = emptyList()
+
+                fun attachLowerSubBranchesListener(targetOrgDocId: String) {
+                    orgSubBranchesListener?.remove()
+                    orgSubBranchesListener = firestore.collection("organizations")
+                        .document(targetOrgDocId)
+                        .collection("branches")
+                        .addSnapshotListener { querySnapshot, _ ->
+                            if (querySnapshot != null) {
+                                subcollectionExtractedBranches = querySnapshot.documents.mapNotNull { doc ->
+                                    parseBranchFromAnySource(doc, "SUB_${doc.id}", "فرع معتمد")
+                                }
+                                rebuildActiveBranches()
+                            }
+                        }
+                }
 
                 orgCapitalListener?.remove()
                 orgCapitalListener = firestore.collection("Organizations").document(capitalDocId)
@@ -643,19 +680,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 orgLowerListener?.remove()
                 orgLowerListener = firestore.collection("organizations").document(lowerDocId)
                     .addSnapshotListener { snapshot, error ->
-                        if (error == null) {
-                            latestLowerOrgDoc = snapshot?.takeIf { it.exists() }
+                        if (error == null && snapshot != null && snapshot.exists()) {
+                            latestLowerOrgDoc = snapshot
                             applyMergedOrganizationSnapshots(latestCapitalOrgDoc, latestLowerOrgDoc, trimmedCode)
                         }
                     }
 
+                // مستمع استعلامي احتياطي على organizations لاكتشاف أي وثيقة محدثة حتى لو تغيّر معرف المستند أو أُنشئ لاحقاً من لوحة المؤسسة
+                orgLowerQueryListener?.remove()
+                orgLowerQueryListener = firestore.collection("organizations")
+                    .whereIn("orgCode", branchMatchCodes.take(10))
+                    .addSnapshotListener { querySnapshot, error ->
+                        if (error == null && querySnapshot != null && !querySnapshot.isEmpty) {
+                            val matchedDoc = querySnapshot.documents.firstOrNull { it.exists() }
+                            if (matchedDoc != null) {
+                                if (matchedDoc.id != activeLowerDocId) {
+                                    activeLowerDocId = matchedDoc.id
+                                    attachLowerSubBranchesListener(matchedDoc.id)
+                                }
+                                latestLowerOrgDoc = matchedDoc
+                                applyMergedOrganizationSnapshots(latestCapitalOrgDoc, latestLowerOrgDoc, trimmedCode)
+                            }
+                        }
+                    }
+
                 // الاستماع للفروع المتعددة إذا كانت المؤسسة لديها عدة فروع في مجموعة branches
-                val branchMatchCodes = listOf(
-                    trimmedCode,
-                    trimmedCode.removePrefix("PT-"),
-                    lowerDocId,
-                    capitalDocId
-                ).distinct()
                 branchesListener?.remove()
                 branchesListener = firestore.collection("branches")
                     .whereIn("orgCode", branchMatchCodes.take(10))
@@ -668,15 +717,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
 
-                // الاستماع أيضاً للمجموعة الفرعية organizations/{id}/branches إذا حفظت لوحة المؤسسة الفروع بداخلها
-                orgSubBranchesListener?.remove()
-                orgSubBranchesListener = firestore.collection("organizations")
-                    .document(lowerDocId)
+                // الاستماع أيضاً للمجموعات الفرعية organizations/{id}/branches و Organizations/{id}/branches
+                attachLowerSubBranchesListener(lowerDocId)
+                orgCapSubBranchesListener?.remove()
+                orgCapSubBranchesListener = firestore.collection("Organizations")
+                    .document(capitalDocId)
                     .collection("branches")
                     .addSnapshotListener { querySnapshot, _ ->
                         if (querySnapshot != null) {
-                            subcollectionExtractedBranches = querySnapshot.documents.mapNotNull { doc ->
-                                parseBranchFromAnySource(doc, "SUB_${doc.id}", "فرع معتمد")
+                            capSubcollectionExtractedBranches = querySnapshot.documents.mapNotNull { doc ->
+                                parseBranchFromAnySource(doc, "CAP_SUB_${doc.id}", "فرع معتمد")
                             }
                             rebuildActiveBranches()
                         }
@@ -892,25 +942,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             orgDocExtractedBranches.forEach { map[it.id] = it }
             collectionExtractedBranches.forEach { map[it.id] = it }
             subcollectionExtractedBranches.forEach { map[it.id] = it }
+            capSubcollectionExtractedBranches.forEach { map[it.id] = it }
             map.values.toList()
         } else {
             val mainOnly = orgDocExtractedBranches.filter { it.id == "MAIN_BRANCH" }
             if (mainOnly.isNotEmpty()) mainOnly
-            else (collectionExtractedBranches + subcollectionExtractedBranches + orgDocExtractedBranches).take(1)
+            else (collectionExtractedBranches + subcollectionExtractedBranches + capSubcollectionExtractedBranches + orgDocExtractedBranches).take(1)
         }
 
         _orgBranches.value = combined
         if (combined.isEmpty()) return
 
-        // اختيار الفرع المحدد من قِبل الموظف أو أقرب فرع تلقائياً بناءً على إحداثيات GPS الحالية
+        // اختيار الفرع المحدد يدوياً أو أقرب فرع تلقائياً بناءً على إحداثيات GPS الحالية
         val hasDeviceFix = _deviceLat.value != 0.0 || _deviceLng.value != 0.0
-        val chosen = combined.firstOrNull { it.id == _selectedBranchId.value }
-            ?: if (hasDeviceFix) {
+        val manualBranch = if (isManualBranchSelection) {
+            combined.firstOrNull { it.id == _selectedBranchId.value }
+        } else null
+
+        val chosen = manualBranch
+            ?: if (hasDeviceFix && combined.size > 1) {
                 combined.minByOrNull {
                     calculateDistanceMeters(it.latitude, it.longitude, _deviceLat.value, _deviceLng.value)
                 }
             } else {
-                null
+                combined.firstOrNull { it.id == _selectedBranchId.value }
             }
             ?: combined.first()
 
@@ -918,6 +973,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectBranchLocation(branch: CloudBranchLocation) {
+        isManualBranchSelection = true
         _selectedBranchId.value = branch.id
         applyActiveBranch(branch)
     }
@@ -1257,10 +1313,71 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return (r * c).toInt()
     }
 
+    private suspend fun syncOrganizationLocationFromServer() {
+        val orgCode = joinedOrgCode.value
+        if (orgCode.isBlank()) return
+        withTimeoutOrNull(2500L) {
+            try {
+                if (activeLowerDocId.isNotBlank()) {
+                    val lowerDoc = firestore.collection("organizations")
+                        .document(activeLowerDocId)
+                        .get(Source.SERVER)
+                        .await()
+                    if (lowerDoc.exists()) {
+                        latestLowerOrgDoc = lowerDoc
+                    }
+                }
+                if (activeBranchMatchCodes.isNotEmpty()) {
+                    val lowerQuery = firestore.collection("organizations")
+                        .whereIn("orgCode", activeBranchMatchCodes.take(10))
+                        .get(Source.SERVER)
+                        .await()
+                    val matchedLower = lowerQuery.documents.firstOrNull { it.exists() }
+                    if (matchedLower != null) {
+                        activeLowerDocId = matchedLower.id
+                        latestLowerOrgDoc = matchedLower
+                    }
+                }
+                if (activeCapitalDocId.isNotBlank()) {
+                    val capDoc = firestore.collection("Organizations")
+                        .document(activeCapitalDocId)
+                        .get(Source.SERVER)
+                        .await()
+                    if (capDoc.exists()) {
+                        latestCapitalOrgDoc = capDoc
+                    }
+                }
+                if (activeBranchMatchCodes.isNotEmpty()) {
+                    val branchesSnap = firestore.collection("branches")
+                        .whereIn("orgCode", activeBranchMatchCodes.take(10))
+                        .get(Source.SERVER)
+                        .await()
+                    collectionExtractedBranches = branchesSnap.documents.mapNotNull { doc ->
+                        parseBranchFromAnySource(doc, doc.id, "فرع معتمد")
+                    }
+                }
+                if (activeLowerDocId.isNotBlank()) {
+                    val subSnap = firestore.collection("organizations")
+                        .document(activeLowerDocId)
+                        .collection("branches")
+                        .get(Source.SERVER)
+                        .await()
+                    subcollectionExtractedBranches = subSnap.documents.mapNotNull { doc ->
+                        parseBranchFromAnySource(doc, "SUB_${doc.id}", "فرع معتمد")
+                    }
+                }
+                applyMergedOrganizationSnapshots(latestCapitalOrgDoc, latestLowerOrgDoc, orgCode)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     fun verifyGeofenceBeforeBiometrics(onGeofencePassed: () -> Unit) {
         viewModelScope.launch {
             _verificationState.value = VerificationState.CHECKING_GEOFENCE
             _verificationMessage.value = "جاري التحقق من موقعك مقارنة بمقر العمل..."
+
+            syncOrganizationLocationFromServer()
 
             val locationManager = LocationManagerUtils(getApplication())
             val location = locationManager.getCurrentLocation()
@@ -1755,6 +1872,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun fetchRealLocation() {
         viewModelScope.launch {
+            syncOrganizationLocationFromServer()
             val locationManager = LocationManagerUtils(getApplication())
             val location = locationManager.getCurrentLocation()
             if (location != null) {
@@ -1774,7 +1892,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         super.onCleared()
         orgCapitalListener?.remove()
         orgLowerListener?.remove()
+        orgLowerQueryListener?.remove()
         branchesListener?.remove()
+        orgSubBranchesListener?.remove()
+        orgCapSubBranchesListener?.remove()
         announcementsListener?.remove()
         attendanceListener?.remove()
         requestsListener?.remove()

@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -14,16 +15,21 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.components.OrgLogoAvatar
 import com.example.ui.theme.*
 import com.example.viewmodel.AuthUiState
@@ -94,6 +100,37 @@ fun LoginScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
+            if (!previewOrgLogo.isNullOrBlank()) {
+                Surface(
+                    color = DarkSurface,
+                    shape = RoundedCornerShape(14.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, DarkSurfaceBorder),
+                    modifier = Modifier.padding(bottom = 16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_app_icon_custom),
+                            contentDescription = stringResource(id = R.string.app_name),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .testTag("login_app_icon")
+                        )
+                        Text(
+                            text = stringResource(id = R.string.app_name),
+                            color = TextPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+
             AnimatedContent(
                 targetState = Triple(orgIcon, headerColor, previewOrgLogo),
                 transitionSpec = {
@@ -101,15 +138,34 @@ fun LoginScreen(
                 },
                 label = "logo_anim"
             ) { (icon, color, logoData) ->
-                OrgLogoAvatar(
-                    logoBase64 = logoData,
-                    fallbackIcon = icon,
-                    accentColor = color,
-                    size = 100.dp,
-                    cornerRadius = 24.dp,
-                    orgName = orgName,
-                    orgCode = orgCode
-                )
+                if (logoData.isNullOrBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .size(108.dp)
+                            .shadow(14.dp, RoundedCornerShape(26.dp), spotColor = color)
+                            .clip(RoundedCornerShape(26.dp))
+                            .border(1.5.dp, color.copy(alpha = 0.6f), RoundedCornerShape(26.dp))
+                            .testTag("login_app_icon"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_app_icon_custom),
+                            contentDescription = stringResource(id = R.string.app_name),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                } else {
+                    OrgLogoAvatar(
+                        logoBase64 = logoData,
+                        fallbackIcon = icon,
+                        accentColor = color,
+                        size = 100.dp,
+                        cornerRadius = 24.dp,
+                        orgName = orgName,
+                        orgCode = orgCode
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
