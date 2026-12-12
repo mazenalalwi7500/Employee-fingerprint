@@ -502,18 +502,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         list.count { !it.isRead }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
-    private val _postedSystemNotificationIds = mutableSetOf<String>()
+    private val _postedSystemNotificationIds = Collections.synchronizedSet(mutableSetOf<String>())
 
     init {
         // إنشاء قناة الإشعارات الخاصة بالتطبيق
         SystemNotificationHelper.createNotificationChannel(application)
 
-        // رصد الإشعارات والقرارات الإدارية وعرضها كإشعار نظام حي في أعلى شاشة الهاتف
+        // رصد الإشعارات والقرارات الإدارية وعرضها كإشعار نظام حي في أعلى شاشة الهاتف (مع حفظ ما تم إرساله لمنع التكرار)
         viewModelScope.launch {
             employeeNotifications.collect { items ->
+                if (loggedInEmployeeCode.value.isBlank()) return@collect
+                var addedAny = false
                 items.forEach { item ->
                     if (!item.isRead && !_postedSystemNotificationIds.contains(item.id)) {
                         _postedSystemNotificationIds.add(item.id)
+                        addedAny = true
                         val numericId = (item.id.hashCode() and 0x7FFFFFFF) % 1000000
                         SystemNotificationHelper.showSystemNotification(
                             context = application,
@@ -523,6 +526,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             subText = item.sender
                         )
                     }
+                }
+                if (addedAny) {
+                    sharedPrefs.edit()
+                        .putStringSet(notifPrefsKey("posted_sys"), HashSet(_postedSystemNotificationIds))
+                        .apply()
                 }
             }
         }
@@ -537,6 +545,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun loadSavedNotificationStates() {
         val savedRead = sharedPrefs.getStringSet(notifPrefsKey("read"), emptySet()) ?: emptySet()
         val savedDeleted = sharedPrefs.getStringSet(notifPrefsKey("deleted"), emptySet()) ?: emptySet()
+        val savedPosted = sharedPrefs.getStringSet(notifPrefsKey("posted_sys"), emptySet()) ?: emptySet()
+        _postedSystemNotificationIds.clear()
+        _postedSystemNotificationIds.addAll(savedPosted)
         _readNotificationIds.value = savedRead.toSet()
         _deletedNotificationIds.value = savedDeleted.toSet()
     }
